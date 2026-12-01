@@ -15291,6 +15291,18 @@ const TYPE_LABELS = {
 };
 const fmt = n => new Intl.NumberFormat('en-IN').format(Math.round(n));
 
+/* v213: on PCCV, GCCV and Misc the No Claim Bonus is taken on own damage plus Nil Depreciation,
+   and INLIAS prints Nil Depreciation inside the own damage section (BASIC OD TOTAL + Nil Dep =
+   OD TOTAL, less NCB = MOTOR TOTAL OD). Shown the same way on screen, in the share text and on
+   the PDF, so own damage no longer reads zero while the add-on carries the bonus. Display only:
+   the engine figures and every total are untouched. Returns the add-on item, or null. */
+function nilDepInOD(q){
+  if(!q || !q.data || q.data.policyType === 'thirdParty') return null;
+  if(['pccv','commercial','misc'].indexOf(q.data.vehicleType) < 0) return null;
+  const it = ((q.addons && q.addons.items) || []).find(a => a.key === 'nilDep' && !a.inOD);
+  return (it && it.amount > 0) ? it : null;
+}
+
 function renderResult(q, silent=false){
   /* A slab key present in the rate tables but not in the picker (an old saved
      quote, or a rate row added ahead of its dropdown entry) used to throw here
@@ -15336,6 +15348,19 @@ function renderResult(q, silent=false){
     if(q.odElecAcc>0)    lines.push({k:`Electrical / Electronic Items (4% on IDV)`, v:fmt(q.odElecAcc)});
     if(q.odNonElecAccPrem>0) lines.push({k:`Non-Electrical Accessories (added to IDV, ${(q.odRateConfig.rate).toFixed(3)}% rate) — included above`, v:fmt(q.odNonElecAccPrem)});
     if(q.antiTheftDiscount>0) lines.push({k:'Anti-Theft Device', v:'− '+fmt(q.antiTheftDiscount), discount:true});
+    /* v213: Nil Depreciation sits inside own damage on PCCV / GCCV / Misc, as on the INLIAS
+       worksheet (OD TOTAL holds it and the No Claim Bonus comes off that total) */
+    const ndOD = nilDepInOD(q), ndODAmt = ndOD ? (ndOD.amount||0) : 0;
+    const ndCarry = Math.min(q.ncbCarry||0, ndODAmt);
+    if(ndOD){
+      if(ndOD.discountAmount > 0 || ndOD.gccvRenewalAmount > 0){
+        lines.push({k:`Add: ${ndOD.name} Gross`, v:fmt(ndOD.grossAmount)});
+        if(ndOD.discountAmount > 0)    lines.push({k:`Nil Dep Discount (${ndOD.discountPct}%)`, v:'− '+fmt(ndOD.discountAmount), discount:true});
+        if(ndOD.gccvRenewalAmount > 0) lines.push({k:`Nil Dep Renewal Discount (${ndOD.gccvRenewalPct}%)`, v:'− '+fmt(ndOD.gccvRenewalAmount), discount:true});
+      } else {
+        lines.push({k:`Add: ${ndOD.name}`, v:fmt(ndODAmt)});
+      }
+    }
     if(q.ncbDiscount>0){
       const isPCCV = q.data.vehicleType === 'pccv';
       const isGCCV = q.data.vehicleType === 'commercial';
@@ -15354,18 +15379,18 @@ function renderResult(q, silent=false){
       }
       lines.push({k: ncbLabel, v:'− '+fmt(q.ncbDiscount), discount:true});
     }
-    lines.push({k:'Net Motor OD', v:fmt(q.netMotorOD), sub:true});
+    lines.push({k:'Net Motor OD', v:fmt(q.netMotorOD + ndODAmt - ndCarry), sub:true});
     if(q.odCNGFuel>0){
       const cngLabel = q.data.vehicleType === 'pccv'
         ? 'OD CNG/LPG (5% of Net Basic OD + Engine OD, after SIP)'
         : 'OD CNG/LPG (5% of Net Basic OD + Engine OD)';
       lines.push({k: cngLabel, v:fmt(q.odCNGFuel)});
     }
-    lines.push({k:'Net Own Damage Premium (A)', v:fmt(q.netOD), sub:true});
-    if(q.ncbCarry > 0){
+    lines.push({k:'Net Own Damage Premium (A)', v:fmt(q.netOD + ndODAmt - ndCarry), sub:true});
+    if((q.ncbCarry||0) - ndCarry > 0){
       /* the bonus was larger than the own damage line could take, so the balance comes off
          the add-on covers that are part of the same NCB base */
-      lines.push({k:'Less: No Claim Bonus balance applied to add-on covers', v:'\u2212 ' + fmt(q.ncbCarry), discount:true, sub:true});
+      lines.push({k:'Less: No Claim Bonus balance applied to add-on covers', v:'\u2212 ' + fmt(q.ncbCarry - ndCarry), discount:true, sub:true});
     }
     if(q.geoExtODAmt > 0){
       lines.push({k:'Add: Geographical Extension \u2013 OD (GR.4)', v:fmt(q.geoExtODAmt)});
@@ -15389,9 +15414,10 @@ function renderResult(q, silent=false){
     </div>`).join('');
 
   if(q.addons.items.length){
-    const addonItemsToShow = q.addons.items.filter(a => !a.inOD);
+    const _ndOD = nilDepInOD(q);                                   /* v213: shown inside own damage */
+    const addonItemsToShow = q.addons.items.filter(a => !a.inOD && a !== _ndOD);
     if(addonItemsToShow.length){
-      html += `<div class="line sub"><span class="k">Add-ons</span><span class="v">Rs. ${fmt(q.addons.total)}</span></div>`;
+      html += `<div class="line sub"><span class="k">Add-ons</span><span class="v">Rs. ${fmt(q.addons.total - (_ndOD ? (_ndOD.amount||0) : 0))}</span></div>`;
       html += `<div class="addon-sub">`+addonItemsToShow.map(a=>{
         if(a.key === 'nilDep' && (a.discountAmount > 0 || a.gccvRenewalAmount > 0)){
           let block = `
@@ -15483,10 +15509,21 @@ function buildWhatsAppText(q){
     }
     if(q.imt34Amt > 0) t += `• Add: Use for Commercial and Private Purposes — IMT-34 (25%, no discount): Rs. ${fmt(q.imt34Amt)}\n`;
     if(q.antiTheftDiscount>0) t += `• Anti-Theft: − Rs. ${fmt(q.antiTheftDiscount)}\n`;
+    /* v213: Nil Depreciation inside own damage on PCCV / GCCV / Misc, as on INLIAS */
+    const waNd = nilDepInOD(q), waNdAmt = waNd ? (waNd.amount||0) : 0, waNdCarry = Math.min(q.ncbCarry||0, waNdAmt);
+    if(waNd){
+      if(waNd.discountAmount > 0 || waNd.gccvRenewalAmount > 0){
+        t += `• Add: ${waNd.name} Gross: Rs. ${fmt(waNd.grossAmount)}\n`;
+        if(waNd.discountAmount > 0)    t += `• Nil Dep Discount (${waNd.discountPct}%): − Rs. ${fmt(waNd.discountAmount)}\n`;
+        if(waNd.gccvRenewalAmount > 0) t += `• Nil Dep Renewal Discount (${waNd.gccvRenewalPct}%): − Rs. ${fmt(waNd.gccvRenewalAmount)}\n`;
+      } else {
+        t += `• Add: ${waNd.name}: Rs. ${fmt(waNdAmt)}\n`;
+      }
+    }
     if(q.ncbDiscount>0)  t += `• NCB: − Rs. ${fmt(q.ncbDiscount)}\n`;
-    t += `• Net Motor OD: Rs. ${fmt(q.netMotorOD)}\n`;
+    t += `• Net Motor OD: Rs. ${fmt(q.netMotorOD + waNdAmt - waNdCarry)}\n`;
     if(q.odCNGFuel>0)    t += `• OD CNG/LPG (5%): Rs. ${fmt(q.odCNGFuel)}\n`;
-    t += `• *Net OD Premium (A): Rs. ${fmt(q.netOD)}*\n`;
+    t += `• *Net OD Premium (A): Rs. ${fmt(q.netOD + waNdAmt - waNdCarry)}*\n`;
   }
   if(q.data.policyType !== 'odOnly'){
     t += `• Basic TP: Rs. ${fmt(q.tpBase)}\n`;
@@ -15494,9 +15531,10 @@ function buildWhatsAppText(q){
     if(q.kitTPLoad>0)  t += `• TP · CNG Kit: Rs. ${fmt(q.kitTPLoad)}\n`;
   }
 
-  const waAddonItems = q.addons.items.filter(a => !a.inOD);
+  const waNdOD = nilDepInOD(q);                                    /* v213: listed inside own damage above */
+  const waAddonItems = q.addons.items.filter(a => !a.inOD && a !== waNdOD);
   if(waAddonItems.length){
-    t += `• Add-ons: Rs. ${fmt(q.addons.total)}\n`;
+    t += `• Add-ons: Rs. ${fmt(q.addons.total - (waNdOD ? (waNdOD.amount||0) : 0))}\n`;
     waAddonItems.forEach(a=>{
       if(a.key === 'nilDep' && (a.discountAmount > 0 || a.gccvRenewalAmount > 0)){
         t += `   - ${a.name} Gross: Rs. ${fmt(a.grossAmount)}\n`;
@@ -15701,7 +15739,10 @@ function generatePDF(q, docOverride){
      the add-on covers that are in the same NCB base and is shown there, so both sections add
      up and together they still deduct the whole bonus. */
   const _epDisp       = epItem ? (epItem.amount||0) : 0;
-  const _secIContent  = (q.odBeforeNCB||0) + (q.odCNGFuel||0) + (imt23InOD ? imt23Amt : 0) + geoOdAmt - _epDisp;
+  /* v213: Nil Depreciation prints inside Section I on PCCV / GCCV / Misc, as INLIAS does */
+  const ndOD          = nilDepInOD(q);
+  const ndODAmt       = ndOD ? (ndOD.amount||0) : 0;
+  const _secIContent  = (q.odBeforeNCB||0) + (q.odCNGFuel||0) + (imt23InOD ? imt23Amt : 0) + geoOdAmt - _epDisp + ndODAmt;
   const ncbSecI       = Math.min(q.ncbDiscount||0, Math.max(_secIContent, 0));
   const ncbSecAddons  = Math.max((q.ncbDiscount||0) - ncbSecI, 0);
   const odTotalDisp   = Math.max(_secIContent - ncbSecI, 0);
@@ -15711,8 +15752,8 @@ function generatePDF(q, docOverride){
   // Section III — the grand total is untouched (same trick already used for
   // IMT 23 above).
   const epAmt      = epItem ? (epItem.amount||0) : 0;
-  const addonList  = (q.addons&&q.addons.items||[]).filter(a=>a.key!=='engineProtect'&&!a.inOD);
-  const addonTotal = (q.addons.total||0)+addonExtra+epAmt-ncbSecAddons;
+  const addonList  = (q.addons&&q.addons.items||[]).filter(a=>a.key!=='engineProtect'&&!a.inOD&&a!==ndOD);
+  const addonTotal = (q.addons.total||0)+addonExtra+epAmt-ncbSecAddons-ndODAmt;
   // Trailer IDV: only when a trailer OD cover is attached (was hard-coded to 0 on the quote)
   const trailerIDV = (q.data.trailerCoverType && q.data.trailerCoverIDV > 0) ? q.data.trailerCoverIDV * (q.data.trailerCoverCount || 1) : 0;
   const totalIDV   = (q.idv||0)+trailerIDV+(q.data.cngKit||0)+(q.data.elecAcc||0)+(q.data.nonElecAcc||0);
@@ -15838,6 +15879,7 @@ function generatePDF(q, docOverride){
       if(q.odElecAcc>0){ ry=row(RX,ry,colW,'Electrical Accessories', R(q.odElecAcc), {zebra:rz}); rz=!rz; }
       }
       if(q.antiTheftDiscount>0){ ry=row(RX,ry,colW,'Less: Anti-Theft Discount', '- '+R(q.antiTheftDiscount), {zebra:rz}); rz=!rz; }
+      if(ndOD){ ry=row(RX,ry,colW,'Add: Nil Depreciation Cover', R(ndODAmt), {zebra:rz}); rz=!rz; }
       ry=row(RX,ry,colW,'Less: No Claim Bonus ('+ncbPct+'%)', ncbSecI>0?'- '+R(ncbSecI):R(0), {zebra:rz}); rz=!rz;
       if(q.odCNGFuel>0){ ry=row(RX,ry,colW,'CNG/LPG Fuel Loading', R(q.odCNGFuel), {zebra:rz}); rz=!rz; }
       if(imt23InOD){ ry=row(RX,ry,colW,'IMT 23 \u2013 IMT 21 Exclusions', R(imt23Amt), {zebra:rz}); rz=!rz; }
@@ -15870,7 +15912,7 @@ function generatePDF(q, docOverride){
       ry=row(RX,ry,colW,'Total Liability Premium', R(liabTotalDisp), {total:true});
       ry+=Math.round(3*VS);
     }
-    if(addonList.length>0||addonExtra>0||epAmt>0){
+    if(addonList.length>0||addonExtra>0||epAmt>0||ncbSecAddons>0){
       ry=subBar(RX,ry,colW,'Section III \u2013 Add-on Covers'); rz=false;
       /* add-on names as the INLIAS quote worksheet prints them (v167) */
       const _inliasNm = { engineProtect:'Engine Protect Cover', nilDep:'Nil Depreciation Cover', consumables:'Consumables Expenses', rti:'Return To Invoice', tyreProtect:'Tyre and Rim Protector' };
@@ -23998,6 +24040,10 @@ const VERIFIED_CASES = [
                         e('gccv', 6), e('pccvTaxi', 54), e('pccvOther', 30), e('pccv2w', 13), e('gccv', 61),
                         bpRateFor('copay', 54, 'commercial'), bpRateFor('standard', 54, 'commercial'), bpRateFor('standard', 54, 'pccv', 'taxiLt1000'), bpRateFor('copay', 30, 'pccv', 'schoolBus'),
                         bpRateFor('standard', 13, 'twoWheelerHire'), String(bpRateFor('standard', 61, 'pccv', 'taxiLt1000')), bpRateFor('standard', 30, 'twoWheeler'), bpRateFor('standard', 30, 'privateCar')].join('/'); } },
+  { label:'Nil Depreciation shown inside own damage on PCCV / GCCV / Misc only (v213, INLIAS R/432702/31/2027/2871: OD TOTAL holds Nil Dep, NCB comes off it, MOTOR TOTAL OD 5,418); never on a Liability Only quote, a private car or a two-wheeler; display only',
+    expect:'4825/4825/4825/null/null/null/null',
+    check:()=>{ const f = (vt, pt, amt) => { const r = nilDepInOD({ data:{ vehicleType:vt, policyType:pt }, addons:{ items:[{ key:'rsa', amount:100 }, { key:'nilDep', amount:amt }] } }); return r ? r.amount : 'null'; };
+                return [f('pccv','comprehensive',4825), f('commercial','comprehensive',4825), f('misc','odOnly',4825), f('pccv','thirdParty',4825), f('privateCar','comprehensive',4825), f('twoWheeler','comprehensive',4825), f('pccv','comprehensive',0)].join('/'); } },
   { label:'GCCV / PCCV add-on wordings pages (v211): Engine Protect and Battery Protect take their own page text for a goods vehicle, a passenger vehicle (taxi / other table by class) and a two-wheeler carrying passengers; rate tables are built from the rate tables; odometer reading at renewal; 14 and 9 exclusions; no UIN on them',
     expect:'0.09%|0.37%|0.17%|0.21%|0.43%  /  0.25%|1.06%  /  0.53%|0.30%  /  0.24%|true|14|9|5/5|true',
     check:()=>{ const E = MOTOR_ADDON_WORDINGS.engineProtect.byClass, B = MOTOR_ADDON_WORDINGS.batteryProtect.byClass;
@@ -29728,7 +29774,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v212 · EAR STFI 0.40 per mille</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v213 · Nil Dep inside Own Damage (PCCV / GCCV / Misc)</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
