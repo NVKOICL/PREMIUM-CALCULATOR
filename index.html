@@ -3341,10 +3341,18 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
         </select>
       </div>
     </div>
+    <div class="field">
+      <label for="bgr-loc-input">Location Lookup <span style="color:var(--accent-dark);font-weight:600;text-transform:none;letter-spacing:0;font-size:10.5px">&middot; auto-picks EQ zone</span></label>
+      <div class="loc-wrap">
+        <input type="text" id="bgr-loc-input" placeholder="Type district or city &mdash; e.g. Hyderabad, Bhuj, Guwahati" autocomplete="off" oninput="FIRE.bgrLocInput()" onfocus="FIRE.bgrLocInput()" onblur="setTimeout(FIRE.bgrLocClose,180)">
+        <div class="loc-results" id="bgr-loc-results"></div>
+      </div>
+      <div class="loc-pill" id="bgr-loc-pill"></div>
+    </div>
     <div class="field-row">
-      <div class="field" id="bgr-eq-field" style="display:none">
-        <label for="bgr-eq-zone">Earthquake Zone (co-operative society)</label>
-        <select id="bgr-eq-zone">
+      <div class="field" id="bgr-eq-field">
+        <label for="bgr-eq-zone">Earthquake Zone</label>
+        <select id="bgr-eq-zone" onchange="FIRE.bgrZoneChanged()">
           <option value="4">Zone IV &middot; 0.05&permil;</option><option value="3">Zone III &middot; 0.10&permil;</option>
           <option value="2">Zone II &middot; 0.15&permil;</option><option value="1">Zone I &middot; 0.25&permil;</option>
         </select>
@@ -3375,11 +3383,21 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
         <div class="input-suffix" data-suffix="%"><input type="number" id="bgr-disc" placeholder="0" min="0" max="100" step="0.1" value="0" inputmode="decimal"></div>
       </div>
     </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="bgr-stfi-disc">STFI Discount</label>
+        <div class="input-suffix" data-suffix="%"><input type="number" id="bgr-stfi-disc" placeholder="0" min="0" max="100" step="0.1" value="0" inputmode="decimal"></div>
+      </div>
+      <div class="field">
+        <label for="bgr-eq-disc">EQ Discount</label>
+        <div class="input-suffix" data-suffix="%"><input type="number" id="bgr-eq-disc" placeholder="0" min="0" max="100" step="0.1" value="0" inputmode="decimal"></div>
+      </div>
+    </div>
     <div class="field">
       <label for="bgr-load">Loading on FLEXA</label>
       <div class="input-suffix" data-suffix="%"><input type="number" id="bgr-load" placeholder="0" min="0" max="500" step="0.1" value="0" inputmode="decimal"></div>
     </div>
-    <div class="info-banner show" style="margin-top:8px">Sum Insured (Building &amp; Contents) and the insured name come from the Policy Details card above. Terms of 2 to 10 years use the long-term rate table; the short-period scale applies to annual policies only. Discount and loading apply to the FLEXA premium alone. The Revised Underwriting Guidelines of 10 Sep 2026 do not apply to BGR.</div>
+    <div class="info-banner show" style="margin-top:8px">Sum Insured (Building &amp; Contents) and the insured name come from the Policy Details card above. Terms of 2 to 10 years use the long-term rate table; the short-period scale applies to annual policies only. FLEXA, STFI and Earthquake each take their own discount; the loading applies to FLEXA alone. Earthquake is rated by zone, Zone I 0.25&permil; to Zone IV 0.05&permil;, as on Sookshma and Laghu non-industrial risks. The Revised Underwriting Guidelines of 10 Sep 2026 do not apply to BGR.</div>
   </div>
 
   <!-- ── RISK CLASSIFICATION (all modes) — drives STFI & EQ rates ── -->
@@ -28515,7 +28533,9 @@ function drawFireCoverPages(doc, q){
    The Revised Underwriting & Rate Guidelines of 10 Sep 2026 do NOT apply to BGR.
    ══════════════════════════════════════════════════════════════════════════ */
 const BGR_RATES = {
-  dwelling: { label:'Dwelling \u2013 Home Building / Contents',        flexa:0.056, stfi:0.075, eq:{1:0.05,2:0.05,3:0.05,4:0.05}, terror:0.07, lor:0.048, aa:0.048 },
+  /* v214 (user 03-Dec-2026): the dwelling takes the zone-wise EQ rate of Sookshma / Laghu non-industrial risks
+     (ANNEXB_EQ['non-industrial']); the office sheet has a flat 0.05, which stays as the Zone IV rate */
+  dwelling: { label:'Dwelling \u2013 Home Building / Contents',        flexa:0.056, stfi:0.075, eq:{1:0.25,2:0.15,3:0.10,4:0.05}, terror:0.07, lor:0.048, aa:0.048 },
   coop:     { label:'Dwelling \u2013 Co-operative Housing Society',    flexa:0.121, stfi:0.15,  eq:{1:0.25,2:0.15,3:0.10,4:0.05}, terror:0.07, lor:0.102, aa:0.102 }
 };
 /* Long-term rate table (per mille, years 1-10) for the dwelling occupancy; the co-operative society
@@ -28546,20 +28566,54 @@ function bgrCompute(inp){
     lor: (inp.lorSI || 0) * rates.lor / 1000, aa: (inp.aaSI || 0) * rates.aa / 1000, pa: (inp.paPersons || 0) * rates.pa
   };
   const disc = p.flexa * (inp.discPct || 0) / 100, load = p.flexa * (inp.loadPct || 0) / 100;
+  /* v214: STFI and Earthquake each take their own discount (user rule; the office sheet discounts FLEXA only) */
+  const stfiDisc = p.stfi * (inp.stfiDiscPct || 0) / 100, eqDisc = p.eq * (inp.eqDiscPct || 0) / 100;
   const subtotal = p.flexa + p.stfi + p.eq + p.terror + p.lor + p.aa + p.pa;
-  const beforeShort = subtotal - disc + load;
+  const beforeShort = subtotal - disc - stfiDisc - eqDisc + load;
   const months = parseInt(inp.months, 10) || 12;
   const shortPct = (y === 1 && months < 12) ? (BGR_SHORT[months] || 100) : 100;
   const net = beforeShort * shortPct / 100;
   const shortAdj = net - beforeShort;
   const gst = net * 0.18, grand = net + gst;
-  return { occ: inp.occ, occLabel: r.label, years: y, months, zone, rates, p, disc, load, subtotal, beforeShort, shortPct, shortAdj, net, gst, grand };
+  return { occ: inp.occ, occLabel: r.label, years: y, months, zone, rates, p, disc, stfiDisc, eqDisc, load, subtotal, beforeShort, shortPct, shortAdj, net, gst, grand };
 }
 function bgrRefresh(){
-  const occ = (document.getElementById('bgr-occ') || {}).value || 'dwelling';
   const yrs = parseInt((document.getElementById('bgr-years') || {}).value, 10) || 1;
-  const eqF = document.getElementById('bgr-eq-field'); if(eqF) eqF.style.display = occ === 'coop' ? '' : 'none';
   const shF = document.getElementById('bgr-short-field'); if(shF) shF.style.display = yrs === 1 ? '' : 'none';
+}
+/* v214: district / city lookup that picks the Griha Raksha earthquake zone (same list as the Fire lookup) */
+const BGR_ZONE_ROMAN = ['', 'I', 'II', 'III', 'IV'];
+function bgrLocClose(){ const box = document.getElementById('bgr-loc-results'); if(box) box.classList.remove('open'); }
+function bgrLocInput(){
+  const inp = document.getElementById('bgr-loc-input'), box = document.getElementById('bgr-loc-results');
+  if(!inp || !box) return;
+  const q = inp.value;
+  if(!q || q.length < 2){ box.innerHTML = ''; box.classList.remove('open'); return; }
+  const hits = searchLocation(q);
+  if(!hits.length){ box.innerHTML = '<div class="loc-empty">No district / city found. Try a nearby major city, or set the zone below.</div>'; box.classList.add('open'); return; }
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  box.innerHTML = hits.map(h => `<div class="loc-item" data-loc-name="${esc(h.name)}" data-loc-zone="${h.zone}"><span class="nm">${esc(h.name)}</span><span class="zn z${h.zone}">Zone ${BGR_ZONE_ROMAN[h.zone]} · ${BGR_RATES.dwelling.eq[h.zone].toFixed(2)}‰</span></div>`).join('');
+  box.querySelectorAll('.loc-item').forEach(el => el.addEventListener('mousedown', ev => { ev.preventDefault(); bgrApplyLoc(el.getAttribute('data-loc-name'), parseInt(el.getAttribute('data-loc-zone'), 10)); }));
+  box.classList.add('open');
+}
+function bgrApplyLoc(name, zone){
+  const sel = document.getElementById('bgr-eq-zone'); if(!sel || !BGR_ZONE_ROMAN[zone]) return;
+  sel.value = String(zone);
+  const pill = document.getElementById('bgr-loc-pill'), inp = document.getElementById('bgr-loc-input');
+  if(pill){
+    pill.innerHTML = '<div class="tick">✓</div><div class="txt"></div>';
+    pill.querySelector('.txt').innerHTML = '<b></b> → auto-selected <b>Zone ' + BGR_ZONE_ROMAN[zone] + '</b> · ' + BGR_RATES.dwelling.eq[zone].toFixed(2) + '‰';
+    pill.querySelector('.txt b').textContent = name;
+    pill.classList.add('show');
+  }
+  if(inp) inp.value = name;
+  bgrLocClose();
+}
+/* a zone picked by hand drops the location that had set it */
+function bgrZoneChanged(){
+  const pill = document.getElementById('bgr-loc-pill'), inp = document.getElementById('bgr-loc-input');
+  if(pill) pill.classList.remove('show');
+  if(inp) inp.value = '';
 }
 function bgrApplyLayout(on){
   const sec = document.getElementById('sectionFire'); if(!sec) return;
@@ -28588,7 +28642,9 @@ function calculateBGR(){
     terror: g('bgr-terror').value === 'yes', si,
     lorSI: Math.max(0, parseFloat(g('bgr-lor').value) || 0), aaSI: Math.max(0, parseFloat(g('bgr-aa').value) || 0),
     paPersons: Math.max(0, parseInt(g('bgr-pa').value, 10) || 0),
-    discPct: Math.min(100, Math.max(0, parseFloat(g('bgr-disc').value) || 0)), loadPct: Math.max(0, parseFloat(g('bgr-load').value) || 0)
+    discPct: Math.min(100, Math.max(0, parseFloat(g('bgr-disc').value) || 0)), loadPct: Math.max(0, parseFloat(g('bgr-load').value) || 0),
+    stfiDiscPct: Math.min(100, Math.max(0, parseFloat((g('bgr-stfi-disc') || {}).value) || 0)),
+    eqDiscPct: Math.min(100, Math.max(0, parseFloat((g('bgr-eq-disc') || {}).value) || 0))
   };
   const q = bgrCompute(inp);
   const insuredName = g('insured-name').value.trim() || '\u2014';
@@ -28599,7 +28655,7 @@ function calculateBGR(){
     <div class="quote-row"><span class="k">Occupancy</span><span class="v occ-name">${q.occLabel}</span></div>
     <div class="quote-row"><span class="k">FLEXA Rate</span><span class="v">${q.rates.flexa.toFixed(3)}\u2030${q.years > 1 ? ' (' + q.years + '-yr)' : ''}</span></div>
     <div class="quote-row"><span class="k">Policy Term</span><span class="v">${termLabel}</span></div>`;
-  if(q.occ === 'coop') qd += `<div class="quote-row"><span class="k">Earthquake Zone</span><span class="v">Zone ${['', 'I', 'II', 'III', 'IV'][q.zone]}</span></div>`;
+  qd += `<div class="quote-row"><span class="k">Earthquake Zone</span><span class="v">Zone ${['', 'I', 'II', 'III', 'IV'][q.zone]}</span></div>`;
   g('quote-details').innerHTML = qd;
   const rl = (k, v, cls) => `<div class="line${cls ? ' ' + cls : ''}"><span class="k">${k}</span><span class="v${cls === 'sub' ? ' discount' : ''}">${v}</span></div>`;
   let html = '';
@@ -28608,7 +28664,9 @@ function calculateBGR(){
   if(q.disc > 0) html += rl(`Discount on FLEXA (${inp.discPct}%)`, '\u2212 ' + fmtR(q.disc), 'sub');
   if(q.load > 0) html += rl(`Loading on FLEXA (${inp.loadPct}%)`, '+ ' + fmtR(q.load), 'sub');
   html += rl(`STFI \u00b7 ${q.rates.stfi.toFixed(3)}\u2030`, fmtR(q.p.stfi));
-  html += rl(`Earthquake \u00b7 ${q.rates.eq.toFixed(3)}\u2030`, fmtR(q.p.eq));
+  if(q.stfiDisc > 0) html += rl(`Discount on STFI (${inp.stfiDiscPct}%)`, '\u2212 ' + fmtR(q.stfiDisc), 'sub');
+  html += rl(`Earthquake \u00b7 Zone ${['', 'I', 'II', 'III', 'IV'][q.zone]} \u00b7 ${q.rates.eq.toFixed(3)}\u2030`, fmtR(q.p.eq));
+  if(q.eqDisc > 0) html += rl(`Discount on Earthquake (${inp.eqDiscPct}%)`, '\u2212 ' + fmtR(q.eqDisc), 'sub');
   if(inp.terror) html += rl(`Terrorism \u00b7 ${q.rates.terror.toFixed(3)}\u2030`, fmtR(q.p.terror));
   if(inp.lorSI > 0 || inp.aaSI > 0 || inp.paPersons > 0){
     html += rl('Optional Covers', '', 'section-divider');
@@ -28794,7 +28852,7 @@ function buildBgrPDF(returnBlob){
       ['Product', 'Bharat Griha Raksha'],
       ['Occupancy', q.occLabel],
       ['Policy Term', q.termLabel],
-      q.occ === 'coop' ? ['Earthquake Zone', 'Zone ' + zoneName] : null,
+      ['Earthquake Zone', 'Zone ' + zoneName],
       ['Sum Insured (Building & Contents)', OICPDF.fmtIN(q.si)]
     ].filter(Boolean) },
     { bar:'Covers', rows:[
@@ -28818,10 +28876,11 @@ function buildBgrPDF(returnBlob){
   const std = [];
   /* discount / loading are folded into the FLEXA line (never itemised for the customer) */
   std.push({ label:'FLEXA (Fire & Allied Perils)', value:R(q.p.flexa - q.disc + q.load) });
-  std.push({ label:'Storm, Tempest, Flood & Inundation', value:R(q.p.stfi) });
-  std.push({ label:'Earthquake (Fire & Shock)', value:R(q.p.eq) });
+  const stfiNetP = q.p.stfi - (q.stfiDisc || 0), eqNetP = q.p.eq - (q.eqDisc || 0);   /* v214: their discounts are folded in the same way */
+  std.push({ label:'Storm, Tempest, Flood & Inundation', value:R(stfiNetP) });
+  std.push({ label:'Earthquake (Fire & Shock)', value:R(eqNetP) });
   if(inp.terror) std.push({ label:'Terrorism', value:R(q.p.terror) });
-  std.push({ label:'Standard Covers (A)', value:R(q.p.flexa - q.disc + q.load + q.p.stfi + q.p.eq + q.p.terror), total:true });
+  std.push({ label:'Standard Covers (A)', value:R(q.p.flexa - q.disc + q.load + stfiNetP + eqNetP + q.p.terror), total:true });
   right.push({ sub:'Section A \u2013 Standard Covers', rows:std });
   let optKey = '';
   if(inp.lorSI > 0 || inp.aaSI > 0 || inp.paPersons > 0){
@@ -29068,6 +29127,10 @@ window.FIRE_VERIFIED = [
     check:()=>{ const q = bgrCompute({occ:'dwelling', years:5, months:12, zone:4, terror:true, si:1000000}); return [q.rates.flexa, q.rates.stfi, q.rates.eq, q.rates.terror, q.rates.lor].map(v=>v.toFixed(3)).concat([q.rates.pa]).join('/'); } },
   { label:'BGR: co-operative society annual FLEXA 0.121, STFI 0.15, EQ Zone I 0.25, add-ons 0.102; 3-month short period = 29% of annual', expect:'0.121/0.150/0.250/0.102/29',
     check:()=>{ const q = bgrCompute({occ:'coop', years:1, months:3, zone:1, terror:true, si:1000000}); return [q.rates.flexa, q.rates.stfi, q.rates.eq, q.rates.lor].map(v=>v.toFixed(3)).join('/') + '/' + q.shortPct; } },
+  { label:'BGR: dwelling Earthquake by zone as on Sookshma / Laghu non-industrial (Zone I 0.25, 5-year 1.305), STFI discount 50% and EQ discount 20% each on its own premium -> 272 / 72 / net 1,474 on SI 72,41,850 (v214, user rule 03-Dec-2026)', expect:'0.250/1.305/0.050/272/72/1474',
+    check:()=>{ const a = bgrCompute({occ:'dwelling', years:1, months:12, zone:1, terror:true, si:1000000}), b = bgrCompute({occ:'dwelling', years:5, months:12, zone:1, terror:true, si:1000000});
+                const c = bgrCompute({occ:'dwelling', years:1, months:12, zone:4, terror:true, si:7241850, stfiDiscPct:50, eqDiscPct:20});
+                return [a.rates.eq, b.rates.eq, c.rates.eq].map(v=>v.toFixed(3)).concat([c.stfiDisc, c.eqDisc, c.net].map(v=>Math.round(v))).join('/'); } },
   { label:'BGR layout: the Griha Raksha card shows and the premium breakdown inside the result card is not hidden with the other Fire cards (v201)', expect:'true/true',
     check:()=>{ const els = [...document.querySelectorAll('#sectionFire .card')], pf = (document.getElementById('policy-period') || {closest:()=>null}).closest('.field');
                 const was = els.map(c => c.style.display), pfWas = pf ? pf.style.display : '', rc = document.getElementById('result-card'), rcVis = rc.classList.contains('visible');
@@ -29405,7 +29468,8 @@ window.FIRE_VERIFIED = [
 function newQuote(){
   try{
     ['sum-insured','insured-name','bgr-lor','bgr-aa','bgr-pa'].forEach(function(id){ const e = document.getElementById(id); if(e) e.value = ''; });
-    ['bgr-disc','bgr-load'].forEach(function(id){ const e = document.getElementById(id); if(e) e.value = '0'; });
+    ['bgr-disc','bgr-load','bgr-stfi-disc','bgr-eq-disc'].forEach(function(id){ const e = document.getElementById(id); if(e) e.value = '0'; });
+    bgrZoneChanged();
     ['addon-limit','addon-discount'].forEach(function(id){ const e = document.getElementById(id); if(e) e.value = ''; });
     Object.keys(fireAddonState).forEach(function(k){ delete fireAddonState[k]; });
     renderFireAddons();
@@ -29415,7 +29479,7 @@ function newQuote(){
   }catch(e){ console.error(e); }
 }
 syncAddonSchedule();
-window.FIRE = {setAddonList: setAddonList, syncAddonSchedule: syncAddonSchedule, setAddonMode: setAddonMode, filterAddons: filterAddons, setAddonField: setAddonField, renderFireAddons: renderFireAddons, searchLocation: (typeof searchLocation==='function'? searchLocation : function(){ return []; }), bgrRefresh: bgrRefresh, toggleAddon: toggleAddon, newQuote: newQuote, shareImage: (typeof shareImage==='function'? shareImage : function(){}), updateTerrorPill: (typeof updateTerrorPill==='function'? updateTerrorPill : function(){}), buildFirePDF: (typeof buildFirePDF==='function'? buildFirePDF : function(){}), calculate: (typeof calculate==='function'? calculate : function(){}), clearSelection: (typeof clearSelection==='function'? clearSelection : function(){}), generatePDF: (typeof generatePDF==='function'? generatePDF : function(){}), lookupCompany: (typeof lookupCompany==='function'? lookupCompany : function(){}), onLocInput: (typeof onLocInput==='function'? onLocInput : function(){}), searchOcc: (typeof searchOcc==='function'? searchOcc : function(){}), selectOcc: (typeof selectOcc==='function'? selectOcc : function(){}), setPolicy: (typeof setPolicy==='function'? setPolicy : function(){}), shareOnWhatsApp: (typeof shareOnWhatsApp==='function'? shareOnWhatsApp : function(){}), toggleSwitch: (typeof toggleSwitch==='function'? toggleSwitch : function(){}), updateEQDesc: (typeof updateEQDesc==='function'? updateEQDesc : function(){}), updateICR: (typeof updateICR==='function'? updateICR : function(){}), updateFlags: (typeof updateFlags==='function'? updateFlags : function(){}), updateSTFIRate: (typeof updateSTFIRate==='function'? updateSTFIRate : function(){}), set_userOverrodeTier: function(val){ try{ userOverrodeTier = val; }catch(e){} }, closeLocResults: (typeof closeLocResults==='function'? closeLocResults : function(){})};
+window.FIRE = {setAddonList: setAddonList, syncAddonSchedule: syncAddonSchedule, setAddonMode: setAddonMode, filterAddons: filterAddons, setAddonField: setAddonField, renderFireAddons: renderFireAddons, searchLocation: (typeof searchLocation==='function'? searchLocation : function(){ return []; }), bgrRefresh: bgrRefresh, bgrLocInput: bgrLocInput, bgrLocClose: bgrLocClose, bgrZoneChanged: bgrZoneChanged, toggleAddon: toggleAddon, newQuote: newQuote, shareImage: (typeof shareImage==='function'? shareImage : function(){}), updateTerrorPill: (typeof updateTerrorPill==='function'? updateTerrorPill : function(){}), buildFirePDF: (typeof buildFirePDF==='function'? buildFirePDF : function(){}), calculate: (typeof calculate==='function'? calculate : function(){}), clearSelection: (typeof clearSelection==='function'? clearSelection : function(){}), generatePDF: (typeof generatePDF==='function'? generatePDF : function(){}), lookupCompany: (typeof lookupCompany==='function'? lookupCompany : function(){}), onLocInput: (typeof onLocInput==='function'? onLocInput : function(){}), searchOcc: (typeof searchOcc==='function'? searchOcc : function(){}), selectOcc: (typeof selectOcc==='function'? selectOcc : function(){}), setPolicy: (typeof setPolicy==='function'? setPolicy : function(){}), shareOnWhatsApp: (typeof shareOnWhatsApp==='function'? shareOnWhatsApp : function(){}), toggleSwitch: (typeof toggleSwitch==='function'? toggleSwitch : function(){}), updateEQDesc: (typeof updateEQDesc==='function'? updateEQDesc : function(){}), updateICR: (typeof updateICR==='function'? updateICR : function(){}), updateFlags: (typeof updateFlags==='function'? updateFlags : function(){}), updateSTFIRate: (typeof updateSTFIRate==='function'? updateSTFIRate : function(){}), set_userOverrodeTier: function(val){ try{ userOverrodeTier = val; }catch(e){} }, closeLocResults: (typeof closeLocResults==='function'? closeLocResults : function(){})};
 })();
 </script>
 <style id="mobileFixes">
@@ -29774,7 +29838,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v213 · Nil Dep inside Own Damage (PCCV / GCCV / Misc)</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v214 · Griha Raksha STFI / EQ discounts + EQ zones</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
