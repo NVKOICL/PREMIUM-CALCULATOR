@@ -1086,6 +1086,19 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
 .product-section.active{display:block}
 
 /* ── HEALTH ── */
+/* v215: migration benefit comparison table */
+.hmig-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px;line-height:1.35;margin-top:10px}
+.hmig-tbl th,.hmig-tbl td{border:1px solid var(--border);padding:6px 7px;vertical-align:top;text-align:left;overflow-wrap:anywhere;white-space:pre-line}
+.hmig-tbl thead th{background:#0d2c5e;color:#fff;font-size:10.5px;font-weight:700}
+.hmig-tbl th small,.hmig-tbl td small{display:block;font-weight:500;font-size:10px;margin-top:2px}
+.hmig-tbl th small{opacity:.85}
+.hmig-tbl td small{color:var(--mute)}
+.hmig-tbl tr.hmig-sec td{background:#dbe6f5;color:#0d2c5e;font-weight:700;font-size:10px;letter-spacing:.04em}
+.hmig-tbl td.l{font-weight:600;background:#f4f7fc}
+.hmig-tbl td.o{background:#e9f7ef;color:#14603a;font-weight:600}
+.hmig-tbl td.p{font-weight:600}
+.hmig-tbl td.na{background:transparent;color:var(--mute);font-weight:400}
+@media(max-width:480px){.hmig-tbl{font-size:10.5px}.hmig-tbl th,.hmig-tbl td{padding:5px}}
 .health-plan-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;background:linear-gradient(180deg,#eef3fb 0%,#f4f7fc 100%);border-radius:var(--radius-sm);border:1px solid var(--border-soft);margin-bottom:14px;box-shadow:inset 0 1px 2px rgba(15,30,72,.04)}
 .health-plan-tab{background:transparent;border:none;padding:12px 6px;border-radius:9px;font-family:inherit;font-size:13px;font-weight:600;color:var(--ink-soft);cursor:pointer;transition:all .25s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;align-items:center;gap:3px;line-height:1.2;min-height:52px}
 .health-plan-tab small{font-size:10px;font-weight:500;opacity:.75}
@@ -2814,6 +2827,25 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
         <div class="s">Additional discount if customer chooses higher SI vs previous policy</div>
       </div>
       <div class="switch" id="hHigherSiSwitch"><input type="checkbox" id="hHigherSi" /></div>
+    </div>
+
+    <!-- v215: benefit comparison, existing policy against the quoted plan -->
+    <div id="hMigCmpWrap" style="display:none;margin-top:12px">
+      <div class="section-label">Benefit Comparison <span style="font-weight:400;font-size:10px;color:var(--mute);text-transform:none;letter-spacing:0">(existing policy against Sampoorna Swasthya Suraksha)</span></div>
+      <div class="field" id="hMigPrevSiWrap">
+        <label class="lbl" for="hMigPrevSi" id="hMigPrevSiLbl">Existing policy Sum Insured</label>
+        <select id="hMigPrevSi" style="width:100%;padding:12px;font-weight:600;font-size:16px"></select>
+      </div>
+      <div class="hint" id="hMigCmpHead" style="margin:0 0 8px"></div>
+      <div class="switch-row" id="hMigCmpRow">
+        <div class="info">
+          <div class="t">Add the comparison to the quote PDF</div>
+          <div class="s">A table of every benefit, existing policy against the plan quoted, printed after the premium page</div>
+        </div>
+        <div class="switch on" id="hMigCmpSwitch"><input type="checkbox" id="hMigCmp" checked /></div>
+      </div>
+      <button class="btn btn-secondary" type="button" id="hMigCmpBtn" style="width:100%;margin-top:10px">View benefit comparison</button>
+      <div id="hMigCmpTable" style="display:none;overflow-x:auto"></div>
     </div>
   </section>
 
@@ -18412,6 +18444,8 @@ const hState = {
   members: [{ age: 35, entryAge: null, si: null, ped: null }],
   migration: 'none',
   migYear: '1',
+  migPrevSi: 500000,        // v215: Sum Insured of the existing policy, for the benefit comparison
+  migCompare: true,         // v215: print the comparison in the quote PDF
   higherSi: false,
   pedBuyback: 'none',       // 'none' or one of OSSS_PED_OPTIONS[plan] keys
   discounts: { family: false, online: false, tpa: false, ncb: false },
@@ -18689,6 +18723,7 @@ function updateMigUI() {
     hState.higherSi = false;
     updateHSwitchUi();
   }
+  if(typeof hMigRenderUI === 'function') hMigRenderUI();   /* v215: defined in the next script block; the first call runs before it */
 }
 
 // ── Switch UI sync ──
@@ -19030,6 +19065,7 @@ function hCalculate() {
 
 // ── Render result ──
 function hCalcAndShow() {
+  try{ if(typeof hMigRenderUI === 'function') hMigRenderUI(); }catch(e){ console.error('migration comparison skipped:', e); }   /* v215: follows the plan and Sum Insured */
   // Only show result if all members have valid ages. HIDE the old card as well
   // as returning — otherwise the previous quote stayed on screen and the PDF
   // button kept working off stale state.
@@ -19171,6 +19207,24 @@ document.querySelectorAll('input[name="hMig"]').forEach(r => {
     updateMigUI();
     hCalcAndShow();
   });
+});
+
+/* v215: benefit comparison controls */
+document.getElementById('hMigPrevSi').addEventListener('change', e => {
+  hState.migPrevSi = parseInt(e.target.value, 10);
+  hMigRenderUI();
+});
+document.getElementById('hMigCmpSwitch').addEventListener('click', () => {
+  const cb = document.getElementById('hMigCmp');
+  cb.checked = !cb.checked;
+  hState.migCompare = cb.checked;
+  document.getElementById('hMigCmpSwitch').classList.toggle('on', cb.checked);
+});
+document.getElementById('hMigCmpBtn').addEventListener('click', () => {
+  const box = document.getElementById('hMigCmpTable'), show = box.style.display === 'none';
+  box.style.display = show ? 'block' : 'none';
+  document.getElementById('hMigCmpBtn').textContent = show ? 'Hide benefit comparison' : 'View benefit comparison';
+  if(show) hMigRenderUI();
 });
 
 document.querySelectorAll('input[name="hMigYear"]').forEach(r => {
@@ -19970,7 +20024,10 @@ var YEC_PERMANENT_EXCLUSIONS = [
   ['Avascular necrosis (osteonecrosis)','M87 - M87.9']
 ];
 
-function drawOSSSBenefitPages(doc, selectedPlan, si, isFloater){
+function drawOSSSBenefitPages(doc, selectedPlan, si, isFloater, collect){
+  /* v215: with `collect` (an array) and a no-op doc, every row() is recorded as
+     { sec, label, value } instead of drawn - the migration comparison reads the
+     quoted plan's cover from here, so it cannot drift from this schedule. */
   /* Health check-up, teleconsultation and the OPD dental/ophthalmic benefit are
      each published TWICE in the prospectus - one set of limits for individual
      Sum Insured, a higher set for Floater and Floater-with-Floater. This
@@ -20045,6 +20102,7 @@ function drawOSSSBenefitPages(doc, selectedPlan, si, isFloater){
   }
 
   function section(title){
+    if(collect) collect.sec = title;
     space(46);
     setFill(BLUELT); doc.rect(M, y, CW, 16, 'F');
     setFill(NAVY);   doc.rect(M, y, 3.2, 16, 'F');
@@ -20062,6 +20120,7 @@ function drawOSSSBenefitPages(doc, selectedPlan, si, isFloater){
     // prospectus limits stay together in one place and the plan can change
     // without the content being rewritten.
     var raw = (cells && cells[selIdx] != null) ? String(cells[selIdx]) : '\u2014';
+    if(collect){ collect.push({ sec: collect.sec || '', label: String(label), value: raw }); return; }
     var absent = /^(Not available|Not applicable)/i.test(raw);
 
     var lparts = String(label).split('\n');
@@ -20496,6 +20555,322 @@ function drawOSSSBenefitPages(doc, selectedPlan, si, isFloater){
   return doc;
 }
 
+/* ══════════════════════════════════════════════════════════════════════════
+   v215 (user 14-Dec-2026): MIGRATION BENEFIT COMPARISON
+   When a migration option is selected, the customer's existing policy (Happy
+   Family Floater by its plan, or Individual Mediclaim by its Sum Insured) is
+   set beside the Sampoorna Swasthya Suraksha plan being quoted, benefit by
+   benefit - on screen and as page(s) in the quote PDF.
+
+   Quoted plan: read from drawOSSSBenefitPages() in collect mode, so the two
+   can never disagree. Existing policy: HMIG_ROWS below, from the Happy Family
+   Floater Policy-2024 and Oriental Mediclaim (Individual) prospectuses. Each
+   entry is matched to a schedule row by the start of its label; a schedule row
+   with no entry is left out of the comparison.
+   ══════════════════════════════════════════════════════════════════════════ */
+const HMIG_HFF_SI = [1,2,3,4,5,6,7,8,9,10,12,15,18,20,25,30,40,50].map(function(l){ return l*100000; });
+const HMIG_OMP_SI = [1,1.5,2,2.5,3,3.5,4,4.5,5,6,7,8,9,10,12,15,18,20,25,30,40,50].map(function(l){ return l*100000; });
+const HMIG_NA = 'Not available';
+function hMigRs(n){ return 'Rs.' + Math.round(n).toLocaleString('en-IN'); }
+function hMigHffPlan(si){ return si <= 500000 ? 'Silver' : si <= 1000000 ? 'Gold' : si <= 2000000 ? 'Diamond' : 'Platinum'; }
+function hMigSiText(v){ return 'Rs. ' + (v/100000) + ' Lakh'; }
+function hMigSiList(mig){
+  if(mig === 'individual_mc') return HMIG_OMP_SI;
+  if(mig === 'hff_1l') return [100000];
+  return HMIG_HFF_SI.filter(function(v){ return v > 100000; });
+}
+/* the existing policy as selected on the migration card (null when not a migration) */
+function hMigPrev(st){
+  st = st || hState;
+  if(!st.migration || st.migration === 'none') return null;
+  const list = hMigSiList(st.migration);
+  const si = list.indexOf(st.migPrevSi) >= 0 ? st.migPrevSi : (list.indexOf(500000) >= 0 ? 500000 : list[0]);
+  if(st.migration === 'individual_mc') return { kind:'OMP', name:'Individual Mediclaim', plan:'', si:si };
+  return { kind:'HFF', name:'Happy Family Floater', plan:hMigHffPlan(si), si:si };
+}
+const HMIG_HFF_AMB = { Silver:[1000,3000], Gold:[2000,6000], Diamond:[3000,8000], Platinum:[5000,15000] };
+const HMIG_HFF_ATT = { Gold:500, Diamond:1000, Platinum:1500 };
+const HMIG_HFF_2ND = { Silver:5000, Gold:10000, Diamond:15000, Platinum:25000 };
+const HMIG_FAMILY  = 'Self + Spouse + Dependent Children + Parents or Parents-in-law (either of them) + unmarried dependent siblings';
+const HMIG_CHILD   = 'Up to 18 years\nSon up to 25 if a dependent student; daughter until married; divorced or widowed daughter at any age';
+const HMIG_AIR     = 'Once in the policy lifetime; life-threatening cardiac, nervous-system or accident emergencies only';
+const HMIG_CI      = 'Additional 10% of Sum Insured\nOnce the Sum Insured is exhausted on that critical illness';
+function hMigSame(v){ return { hff:function(){ return v; }, omp:function(){ return v; } }; }
+function hMigModern(s){
+  return 'Sub-limit on each procedure\ne.g. robotic surgery 10% of SI, max ' + (s <= 1000000 ? 'Rs.1,00,000' : 'Rs.2,00,000');
+}
+const HMIG_ROWS = [
+  { m:'Room, Boarding',
+    hff:function(p,s){ return '1% of Sum Insured per day\n' + hMigRs(s*0.01) + ' per day'; },
+    omp:function(s){ return '1% of Sum Insured per day\n' + hMigRs(s*0.01) + ' per day'; } },
+  { m:'Intensive Care Unit',
+    hff:function(p,s){ return '2% of Sum Insured per day\n' + hMigRs(s*0.02) + ' per day'; },
+    omp:function(s){ return '2% of Sum Insured per day\n' + hMigRs(s*0.02) + ' per day'; } },
+  Object.assign({ m:'Pre / Post Hospitalisation' }, hMigSame('30 + 60 days')),
+  Object.assign({ m:'Cataract limit per eye' }, hMigSame('No separate limit per eye\n2-year waiting period')),
+  { m:'Room rent upgradation add-on',
+    hff:function(p){ return 'Optional, on extra premium\nRoom rent limit raised by ' + (p === 'Silver' ? 'up to 50%' : '50% or 100%'); },
+    omp:function(){ return HMIG_NA; } },
+  Object.assign({ m:'Specific disease capping' }, hMigSame('No disease-wise capping')),
+  { m:'Road ambulance',
+    hff:function(p,s){ const a = HMIG_HFF_AMB[p]; return 'Up to ' + hMigRs(a[0]) + ' per illness\n' + hMigRs(Math.min(s*0.01, a[1])) + ' per policy period'; },
+    omp:function(s){ return 'Up to ' + hMigRs(Math.min(2000, s*0.01)) + ' per hospitalisation\nRs.4,000 per policy period'; } },
+  { m:'Air ambulance',
+    hff:function(p,s){ return p === 'Platinum' ? 'Up to 5% of Sum Insured (' + hMigRs(s*0.05) + ')\n' + HMIG_AIR : HMIG_NA; },
+    omp:function(s){ return s >= 2500000 ? 'Up to 5% of Sum Insured (' + hMigRs(s*0.05) + ')\n' + HMIG_AIR : HMIG_NA; } },
+  { m:'Daily hospital cash',
+    hff:function(p,s){ return p === 'Silver' ? HMIG_NA : hMigRs(s*0.001) + ' per day (0.1% of SI)\nMax 10 days per illness; 1.5% of SI per policy period'; },
+    omp:function(s){ return hMigRs(s*0.001) + ' per day (0.1% of SI)\nMax 6 days per person per policy period; first 2 days of each hospitalisation not paid'; } },
+  { m:'Attendant allowance',
+    hff:function(p){ return HMIG_HFF_ATT[p] ? hMigRs(HMIG_HFF_ATT[p]) + ' per day, child of 90 days to 10 years\nMax 10 days per illness, 15 days per policy period' : HMIG_NA; },
+    omp:function(){ return HMIG_NA; } },
+  { m:'Restoration of Sum Insured',
+    hff:function(p){ return (p === 'Silver' || p === 'Gold') ? 'Optional, on extra premium\n50% or 100% of Sum Insured' : HMIG_NA; },
+    omp:function(){ return HMIG_NA; } },
+  Object.assign({ m:'Cumulative Bonus per claim-free year' }, hMigSame(HMIG_NA)),
+  Object.assign({ m:'Alternative to Cumulative Bonus' }, hMigSame(HMIG_NA)),
+  Object.assign({ m:'Pre-Existing Disease waiting' }, hMigSame('3 Years')),
+  Object.assign({ m:'PED buyback option' }, hMigSame(HMIG_NA)),
+  Object.assign({ m:'Moratorium' }, hMigSame('5 Years continuous')),
+  { m:'Modern treatment', hff:function(p,s){ return hMigModern(s); }, omp:function(s){ return hMigModern(s); } },
+  { m:'Critical Illness additional SI',
+    hff:function(p){ return p === 'Platinum' ? HMIG_CI : HMIG_NA; },
+    omp:function(s){ return s >= 2500000 ? HMIG_CI : HMIG_NA; } },
+  { m:'Medical second opinion',
+    hff:function(p){ return hMigRs(HMIG_HFF_2ND[p]) + ' per policy period\n11 specified illnesses'; },
+    omp:function(s){ return s >= 1200000 ? (s <= 2000000 ? 'Rs.15,000' : 'Rs.25,000') + ' per policy period\n11 specified illnesses' : HMIG_NA; } },
+  { m:'Non-network hospital co-payment',
+    hff:function(p){ return p === 'Silver' ? '10% co-payment on every claim, network or not\nCan be waived on extra premium; 20% for a member who entered above age 65'
+                          : p === 'Gold' ? 'No co-payment\n20% on every claim for a member who entered above age 65' : 'No co-payment'; },
+    omp:function(){ return 'No co-payment'; } },
+  { m:'Maternity',
+    hff:function(p,s){ return (p === 'Diamond' || p === 'Platinum') ? '2.5% of Sum Insured (' + hMigRs(s*0.025) + ')\n24-month wait; two deliveries in a lifetime; not with two or more living children' : HMIG_NA; },
+    omp:function(){ return HMIG_NA; } },
+  { m:'New born baby cover',
+    hff:function(){ return 'From day 1, on payment of premium'; },
+    omp:function(){ return 'Can be added from day 1\nOn pro-rata premium'; } },
+  { m:'Assisted reproduction',
+    hff:function(p){ return p === 'Platinum' ? 'Up to Rs.2,00,000, once in a lifetime\n36-month wait; within the Sum Insured; not if the couple has a living child' : HMIG_NA; },
+    omp:function(){ return HMIG_NA; } },
+  { m:'Donor expenses — insured is DONOR',
+    hff:function(p,s){ return 'Lump sum 10% of Sum Insured (' + hMigRs(s*0.10) + ')\nAfter 12 months of continuous cover'; },
+    omp:function(){ return HMIG_NA; } },
+  Object.assign({ m:'Donor expenses — insured is RECIPIENT' }, hMigSame('Donor’s in-patient expenses, within the Sum Insured')),
+  { m:'Domiciliary hospitalisation',
+    hff:function(p){ return p === 'Silver' ? '10% of SI, max Rs.25,000 per policy period' : 'Max Rs.50,000 per policy period'; },
+    omp:function(s){ return '20% of SI, max Rs.50,000 per person\n' + hMigRs(Math.min(s*0.20, 50000)) + ' per policy period'; } },
+  Object.assign({ m:'Home care treatment' }, hMigSame(HMIG_NA)),
+  Object.assign({ m:'Animal / dog bite immunisation' }, hMigSame('Max Rs.5,000 per policy period\nPart of the domiciliary limit')),
+  Object.assign({ m:'AYUSH treatment' }, hMigSame('Up to the Sum Insured\nIn-patient treatment in an AYUSH hospital')),
+  { m:'HIV / AIDS',
+    hff:function(){ return 'Covered · SAARC on request'; },
+    omp:function(){ return 'Covered · SAARC not available'; } },
+  { m:'OPD dental & ophthalmic',
+    hff:function(p){ return p === 'Platinum' ? 'Max Rs.5,000 in every block of 3 years' : HMIG_NA; },
+    omp:function(s){ return s >= 2500000 ? 'Max Rs.5,000 in every block of 3 years' : HMIG_NA; } },
+  { m:'Health check-up',
+    hff:function(){ return HMIG_NA; },
+    omp:function(){ return 'After every 3 claim-free years\n1% of average SI, max Rs.5,000 per person'; } },
+  { m:'Teleconsultation',
+    hff:function(){ return 'Max Rs.2,000 per family per policy period'; },
+    omp:function(){ return 'Max Rs.2,000 per person per policy period'; } },
+  { m:'Inbuilt accidental death / PTD',
+    hff:function(p,s){ return p === 'Platinum' ? '10% of Sum Insured (' + hMigRs(s*0.10) + ')\nNot for dependent children' : HMIG_NA; },
+    omp:function(s){ return s >= 1200000 ? '10% of Sum Insured (' + hMigRs(s*0.10) + ')\nNot for dependent children' : HMIG_NA; } },
+  Object.assign({ m:'Optional Personal Accident add-on' }, hMigSame('Optional, on extra premium')),
+  Object.assign({ m:'Specialised oncology outside India' }, hMigSame(HMIG_NA)),
+  { m:'Voluntary co-payment',
+    hff:function(){ return HMIG_NA; },
+    omp:function(s){ return s >= 200000 ? '10% or 20% of each claim\nWith a 10% or 20% premium discount' : HMIG_NA; } },
+  Object.assign({ m:'Members eligible under this plan' }, hMigSame(HMIG_FAMILY)),
+  Object.assign({ m:'Cross combination of parents and parents-in-law' }, hMigSame('Parents or parents-in-law — either of them')),
+  Object.assign({ m:'Dependent siblings' }, hMigSame('Covered — unmarried and financially dependent')),
+  Object.assign({ m:'Dependent children' }, hMigSame(HMIG_CHILD)),
+  { m:'Minimum family size',
+    hff:function(){ return '2 persons'; },
+    omp:function(){ return 'Proposer alone, or with family'; } }
+];
+/* notes printed under the comparison, on screen and in the PDF */
+function hMigNotes(c){
+  const n = ['This comparison is a summary to help you see what changes on migration. Limits of the existing policy are those of its current '
+           + 'prospectus for the plan and Sum Insured shown; the cover you actually hold is as stated in your own policy schedule. '
+           + 'Continuity benefits earned under the existing policy are carried over on migration.'];
+  if(c.prev.kind === 'OMP' && c.floater) n.push('Under Individual Mediclaim each member has a separate Sum Insured. On a family floater the one Sum Insured shown is shared by all the members covered.');
+  if(c.prev.kind === 'HFF') n.push('Optional covers held under the existing policy, such as Personal Accident or Life Hardship Survival Benefit, are not compared here.');
+  else n.push('Optional covers held under the existing policy, such as Personal Accident, are not compared here.');
+  return n;
+}
+/* a document that accepts every drawing call and draws nothing */
+function hMigNullDoc(){
+  const fn = function(){ return p; };
+  const pg = { pageSize:{ getWidth:function(){ return 595.28; }, getHeight:function(){ return 841.89; } },
+               getNumberOfPages:function(){ return 1; } };
+  const p = new Proxy(fn, { get:function(t, k){
+    if(k === 'internal') return pg;
+    if(k === 'splitTextToSize') return function(s){ return String(s).split('\n'); };
+    if(k === 'getTextWidth' || k === 'getStringUnitWidth' || k === 'getNumberOfPages') return function(){ return 1; };
+    return fn;
+  } });
+  return p;
+}
+/* { prev, plan, si, rows:[{ sec, label, prev, osss }] } for the state given, or null when not a migration */
+function hMigCompareData(st){
+  st = st || hState;
+  const prev = hMigPrev(st);
+  if(!prev) return null;
+  const got = [];
+  drawOSSSBenefitPages(hMigNullDoc(), st.plan, st.si, st.basis !== 'individual', got);
+  const rows = [];
+  let capped = false;
+  got.forEach(function(r){
+    const letter = String(r.sec).charAt(0);
+    if('ABCDEFGHI'.indexOf(letter) < 0) return;
+    const head = r.label.split('\n')[0];
+    const e = HMIG_ROWS.find(function(x){ return head.indexOf(x.m) === 0; });
+    let v;
+    if(e) v = prev.kind === 'HFF' ? e.hff(prev.plan, prev.si) : e.omp(prev.si);
+    else if(letter === 'A' && capped) v = 'No separate limit';     /* the capped ailments listed under the Premium plan */
+    else return;
+    if(head.indexOf('Specific disease capping') === 0) capped = true;
+    /* the note under a schedule label states the quoted plan's own terms, so it goes with that plan's figure */
+    const sub = r.label.split('\n').slice(1).join(' ');
+    rows.push({ sec: String(r.sec).replace(/^[A-Z]\s+/, ''), label: head, prev: v,
+                osss: r.value + (sub && !/set out in full below/i.test(sub) && !/^(Not available|Not applicable)/i.test(r.value) ? '\n' + sub : '') });
+  });
+  return { prev: prev, plan: st.plan, si: st.si, floater: st.basis !== 'individual', rows: rows };
+}
+function hMigHeads(c){
+  return { prev: c.prev.name + (c.prev.plan ? ' — ' + c.prev.plan + ' Plan' : ''), prevSi: 'Sum Insured ' + hMigSiText(c.prev.si),
+           osss: 'Sampoorna Swasthya Suraksha — ' + c.plan + ' Plan', osssSi: 'Sum Insured ' + hMigSiText(c.si) };
+}
+/* on-screen table */
+function hMigTableHtml(c){
+  const esc = function(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+  const cell = function(s, cls){
+    const parts = String(s).split('\n'), na = /^Not available/i.test(s);
+    return '<td class="' + cls + (na ? ' na' : '') + '">' + esc(parts.shift()) + (parts.length ? '<small>' + esc(parts.join('; ')) + '</small>' : '') + '</td>';
+  };
+  const h = hMigHeads(c);
+  let html = '<table class="hmig-tbl"><thead><tr><th style="width:33%">Benefit</th><th>Existing: ' + esc(h.prev) + '<small>' + esc(h.prevSi)
+           + '</small></th><th>Proposed: ' + esc(h.osss) + '<small>' + esc(h.osssSi) + '</small></th></tr></thead><tbody>';
+  let sec = null;
+  c.rows.forEach(function(r){
+    if(r.sec !== sec){ sec = r.sec; html += '<tr class="hmig-sec"><td colspan="3">' + esc(sec) + '</td></tr>'; }
+    html += '<tr>' + cell(r.label, 'l') + cell(r.prev, 'p') + cell(r.osss, 'o') + '</tr>';
+  });
+  return html + '</tbody></table>' + hMigNotes(c).map(function(t){ return '<div class="hint">' + esc(t) + '</div>'; }).join('');
+}
+function hMigRenderUI(){
+  const wrap = document.getElementById('hMigCmpWrap');
+  if(!wrap) return;
+  const prev = hMigPrev(hState);
+  wrap.style.display = prev ? 'block' : 'none';
+  if(!prev) return;
+  hState.migPrevSi = prev.si;
+  const sel = document.getElementById('hMigPrevSi'), list = hMigSiList(hState.migration);
+  const key = hState.migration + ':' + list.length;
+  if(sel.dataset.key !== key){
+    sel.innerHTML = list.map(function(v){ return '<option value="' + v + '">' + hMigSiText(v) + '</option>'; }).join('');
+    sel.dataset.key = key;
+  }
+  sel.value = String(prev.si);
+  document.getElementById('hMigPrevSiWrap').style.display = list.length > 1 ? 'block' : 'none';
+  document.getElementById('hMigPrevSiLbl').textContent = 'Existing ' + prev.name + ' Sum Insured';
+  const c = hMigCompareData(hState), h = hMigHeads(c);
+  document.getElementById('hMigCmpHead').textContent = 'Comparing ' + h.prev + ', ' + h.prevSi + ' with ' + h.osss + ', ' + h.osssSi + '.';
+  const box = document.getElementById('hMigCmpTable');
+  if(box.style.display !== 'none') box.innerHTML = hMigTableHtml(c);
+}
+/* comparison page(s) for the quote PDF */
+function drawHMigComparePages(doc, c){
+  var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  var M = 26, CW = W - 2*M, LBLW = 168, VW = (CW - LBLW)/2, PADX = 7, FS = 7.9, LH = 10.2, PADY = 5.5;
+  var NAVY=[13,44,94], NAVY2=[18,50,95], BLUE=[37,64,143], BLUELT=[219,230,245], SOFT=[238,243,251], WHITE=[255,255,255],
+      INK=[18,33,63], MUTE=[110,125,150], LINE=[195,208,228], GREEN=[233,247,239], GREENINK=[20,96,58], GOLD=[184,147,47];
+  var X1 = M + LBLW, X2 = X1 + VW, y = 0, h = hMigHeads(c);
+  function fill(k){ doc.setFillColor(k[0],k[1],k[2]); }
+  function ink(k){ doc.setTextColor(k[0],k[1],k[2]); }
+  function header(){
+    fill(NAVY); doc.rect(M, M, CW, 34, 'F');
+    fill(GOLD); doc.rect(M, M+31, CW, 3, 'F');
+    ink(WHITE); doc.setFont('helvetica','bold'); doc.setFontSize(11.5); doc.setCharSpace(0.55);
+    doc.text('BENEFIT COMPARISON ON MIGRATION', M+12, M+14);
+    doc.setCharSpace(0); doc.setFont('helvetica','normal'); doc.setFontSize(7.0); doc.setTextColor(197,217,242);
+    doc.text('YOUR EXISTING POLICY AND THE PLAN NOW QUOTED, BENEFIT BY BENEFIT', M+12, M+25);
+    y = M + 34 + 8;
+    var hh = 30;
+    fill(NAVY2); doc.rect(M, y, LBLW, hh, 'F');
+    fill(MUTE);  doc.rect(X1, y, VW, hh, 'F');
+    fill(BLUE);  doc.rect(X2, y, VW, hh, 'F');
+    ink(WHITE); doc.setFont('helvetica','bold'); doc.setFontSize(7.6);
+    doc.text('BENEFIT / FEATURE', M+PADX, y+17.5);
+    doc.text(doc.splitTextToSize('EXISTING: ' + h.prev.toUpperCase(), VW - 2*PADX).slice(0,2), X1+PADX, y+10.5);
+    doc.text(doc.splitTextToSize('PROPOSED: ' + h.osss.toUpperCase(), VW - 2*PADX).slice(0,2), X2+PADX, y+10.5);
+    doc.setFont('helvetica','normal'); doc.setFontSize(6.6);
+    doc.text(h.prevSi, X1+PADX, y+26);
+    doc.text(h.osssSi, X2+PADX, y+26);
+    y += hh;
+  }
+  function footer(){
+    doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.setLineWidth(0.4); doc.line(M, H-26, W-M, H-26);
+    ink(MUTE); doc.setFont('helvetica','normal'); doc.setFontSize(6.4);
+    doc.text('Benefit limits as per the prospectus of each policy; the policy wording prevails', M, H-17);
+    doc.setFont('helvetica','bold'); doc.text('Benefit Comparison', W-M, H-17, {align:'right'});
+  }
+  function space(need){ if(y + need > H - 34){ footer(); doc.addPage(); header(); } }
+  function lines(s, w, bold){
+    var parts = String(s).split('\n');
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(FS);
+    var a = doc.splitTextToSize(parts.shift(), w);
+    doc.setFont('helvetica','normal'); doc.setFontSize(FS-1.3);
+    var b = parts.length ? doc.splitTextToSize(parts.join('; '), w) : [];
+    return { a:a, b:b, h:a.length*LH + b.length*(LH-1.8) };
+  }
+  function put(L, x, yy, colour, bold){
+    var ty = yy + PADY + LH*0.68, i;
+    ink(colour); doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(FS);
+    for(i=0;i<L.a.length;i++){ doc.text(L.a[i], x+PADX, ty); ty += LH; }
+    ink(MUTE); doc.setFont('helvetica','normal'); doc.setFontSize(FS-1.3);
+    ty -= 1.2;
+    for(i=0;i<L.b.length;i++){ doc.text(L.b[i], x+PADX, ty); ty += (LH-1.8); }
+  }
+  doc.addPage(); header();
+  var sec = null;
+  c.rows.forEach(function(r){
+    var naP = /^Not available/i.test(r.prev), naO = /^(Not available|Not applicable)/i.test(r.osss);
+    var a = lines(r.label, LBLW - 2*PADX, true), b = lines(r.prev, VW - 2*PADX, !naP), o = lines(r.osss, VW - 2*PADX, !naO);
+    var hRow = Math.max(20, 2*PADY + Math.max(a.h, b.h, o.h));
+    if(r.sec !== sec){
+      space(15 + hRow + 4);
+      sec = r.sec;
+      fill(BLUELT); doc.rect(M, y, CW, 15, 'F'); fill(NAVY); doc.rect(M, y, 3.2, 15, 'F');
+      ink(NAVY); doc.setFont('helvetica','bold'); doc.setFontSize(7.2); doc.setCharSpace(0.4);
+      doc.text(sec, M+PADX+2, y+10.2); doc.setCharSpace(0);
+      y += 15;
+    } else space(hRow + 4);
+    fill(SOFT); doc.rect(M, y, LBLW, hRow, 'F');
+    fill(WHITE); doc.rect(X1, y, VW, hRow, 'F');
+    fill(naO ? WHITE : GREEN); doc.rect(X2, y, VW, hRow, 'F');
+    doc.setDrawColor(LINE[0],LINE[1],LINE[2]); doc.setLineWidth(0.35);
+    doc.rect(M, y, CW, hRow); doc.line(X1, y, X1, y+hRow); doc.line(X2, y, X2, y+hRow);
+    put(a, M, y, INK, true);
+    put(b, X1, y, naP ? MUTE : INK, !naP);
+    put(o, X2, y, naO ? MUTE : GREENINK, !naO);
+    y += hRow;
+  });
+  /* the notes stay together: measured first, so a page break never leaves one line on its own */
+  doc.setFont('helvetica','normal'); doc.setFontSize(FS-0.8);
+  var notes = hMigNotes(c).map(function(t){ return doc.splitTextToSize(t, CW - 2*PADX); }), need = 10;
+  notes.forEach(function(nl){ need += nl.length*(LH-0.8) + 4; });
+  space(need);
+  ink(INK); doc.setFont('helvetica','normal'); doc.setFontSize(FS-0.8);
+  notes.forEach(function(nl, k){
+    y += (k ? 4 : 10);
+    for(var n=0;n<nl.length;n++){ y += (LH-0.8); doc.text(nl[n], M+PADX, y); }
+  });
+  footer();
+}
+
 function generateHealthPDF(r, hStateSnap){
   const R = OICPDF.money;
   let costCode = '';
@@ -20604,6 +20979,14 @@ function generateHealthPDF(r, hStateSnap){
     totalValue: R(r.grandTotal),
     filename: 'Oriental_OSSSP_' + plan + '_' + String(siLabel).replace(/[^A-Za-z0-9]/g,'') + '_Zone' + zone + '_' + quoteId + '.pdf'
   });
+
+  /* v215: on a migration quote, the existing policy against the plan quoted, benefit by benefit */
+  try{
+    if(typeof hState !== 'undefined' && hState.migration !== 'none' && hState.migCompare !== false){
+      const cmp = hMigCompareData(Object.assign({}, hState, { plan: plan, si: si, basis: basis }));
+      if(cmp && cmp.rows.length) OICI18N.pages(__out.doc, function(d){ drawHMigComparePages(d, cmp); });
+    }
+  }catch(e){ console.error('migration comparison page skipped:', e); }
 
   /* Append the colour benefit schedule so every OSSS quote goes out with the
      full plan comparison behind it, in the same format as the printed sheet. */
@@ -29319,6 +29702,11 @@ window.FIRE_VERIFIED = [
         const r = hCalculate(); const a = OSSS.getRate('Premium','II','annual',500000,35), b = OSSS.getRate('Premium','II','annual',1000000,40);
         return String(a>0 && b>0 && r.totalBase===a+b && r.pedLoad===Math.round(b*0.3) && r.memberResults[0].pedLoad===0);
       } finally { Object.assign(hState, keep); } } },
+  { label:'v215 migration benefit comparison: HFF Gold Rs.6 L against Elite (42 rows, ambulance Rs.6,000 a policy period, no maternity), HFF Rs.1 L against Premium (52 rows with the capped ailments), Mediclaim Rs.25 L air ambulance 5% = Rs.1,25,000, nothing when not a migration', expect:'42/52/Rs.6,000 per policy period/Not available/Rs.1,25,000/null',
+    check:()=>{ const f = (m, ps, pl, si) => hMigCompareData(Object.assign({}, hState, { basis:'floater', migration:m, migPrevSi:ps, plan:pl, si:si }));
+      const a = f('hff_above',600000,'Elite',1000000), p = f('hff_1l',100000,'Premium',500000), o = f('individual_mc',2500000,'Royal',2500000);
+      const cell = (c, m) => c.rows.find(r => r.label.indexOf(m) === 0).prev;
+      return [a.rows.length, p.rows.length, cell(a,'Road ambulance').split('\n')[1], cell(a,'Maternity'), (cell(o,'Air ambulance').match(/Rs\.[\d,]+/) || [''])[0], String(f('none',500000,'Elite',1000000))].join('/'); } },
   { label:'OSSS PED buyback by plan (branch note 10-Sep-2026): Premium 3y>2y 20 / 3y>1y 30 / 3y>nil 50; Elite 2y>1y 20 / 2y>nil 30; Royal 2y>1y 20 / 2y>nil 30 / 1y>nil 30', expect:'20/30/50|20/30|20/30/30',
     check:()=>['Premium','Elite','Royal'].map(p=>hPedOpts(p).map(o=>Math.round(o.pct*100)).join('/')).join('|') },
   { label:'Two-wheeler pillion PA (unnamed) offered up to Rs.2 lakh: 1 pillion at 2 lakh = Rs.140 (0.70 per mille)', expect:'200000/140',
@@ -29838,7 +30226,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v214 · Griha Raksha STFI / EQ discounts + EQ zones</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v215 · Migration benefit comparison (HFF / Mediclaim vs Sampoorna Suraksha)</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
