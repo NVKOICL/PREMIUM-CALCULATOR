@@ -2287,7 +2287,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
       </div>
 
       <label id="optFormRow" style="display:none;align-items:center;gap:10px;padding:12px 0;font-size:13.5px;font-weight:600;cursor:pointer">
-        <input type="checkbox" id="optForm" checked style="width:20px;height:20px;padding:0;flex:none;border-radius:4px;appearance:auto;-webkit-appearance:checkbox;accent-color:#1e40af" />
+        <input type="checkbox" id="optForm" style="width:20px;height:20px;padding:0;flex:none;border-radius:4px;appearance:auto;-webkit-appearance:checkbox;accent-color:#1e40af" />
         <span>Add the Customer Option Form to the quote PDF<small style="display:block;font-weight:400;color:var(--mute)">Filled from this quote, for the customer to check and sign. Mandatory for every private car / two-wheeler policy</small></span>
       </label>
 
@@ -16200,7 +16200,7 @@ function generatePDF(q, docOverride){
   const clsCode  = vehicleClassCode(q.data.vehicleType);
   const covCode  = { package:'PACKAGE', bundled:'BUNDLED', saod:'SAOD', tp:'LIABILITY' }[motorPolicyKind(q)];
   /* v216: the Customer Option Form, English only because it is signed and becomes part of the policy */
-  try{ if(fourLayer(q.data.vehicleType) && q.data.policyType !== 'odOnly' && (!$('optForm') || $('optForm').checked)) drawMotorOptionForm(doc, q, quoteId); }
+  try{ if(fourLayer(q.data.vehicleType) && q.data.policyType !== 'odOnly' && $('optForm') && $('optForm').checked) drawMotorOptionForm(doc, q, quoteId); }
   catch(e){ console.error('Customer Option Form skipped:', e); }
   /* Append the add-on scope & conditions schedule (all vehicle classes) so every
      Motor quote goes out with the selected add-ons' cover and conditions behind it,
@@ -17414,6 +17414,7 @@ $('resetBtn').addEventListener('click', ()=>{
   $('paUnSiChips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('active', c.dataset.value==='100000'));
   state.paUnSI = 100000;
   if($('occCount')) $('occCount').value = ''; if($('occRate')) $('occRate').value = '';
+  if($('optForm')) $('optForm').checked = false;   /* v217: the option form is added only when asked for */
 
   $('polComp').checked = true;
   $('polComp').dispatchEvent(new Event('change'));
@@ -24324,7 +24325,7 @@ const VERIFIED_CASES = [
                 window._stRun(C[0]); const why = $('cpaWhy').value; state.switches.cpa = false; $('cpaWhy').value = ''; const was = state.lastQuote; window.calculate(true); const b = state.lastQuote === was ? 'blocked' : 'quoted';
                 $('cpaWhy').value = 'pa'; window.calculate(true); o.push(b + '/' + pa(state.lastQuote)); state.switches.cpa = true; $('cpaWhy').value = why; clearErrors();
                 window._stRun(C[4]); state.switches.paUn = true; $('paUnPax').value = '2'; window.calculate(true); o.push(state.lastQuote.extras.items.filter(i => i.sec === 'IIIii').length); state.switches.paUn = false; $('paUnPax').value = '1'; return o.join('|'); } },
-  { label:'v216 Customer Option Form: printed behind a private car / two-wheeler quote with the four section premiums adding up to the net premium, on one page; not on stand-alone OD, not for a goods carrier, not with the box unticked', expect:'1/0/0/0|true|true',
+  { label:'v216 Customer Option Form: printed behind a private car / two-wheeler quote with the four section premiums adding up to the net premium, on one page; not on stand-alone OD, not for a goods carrier, not with the box unticked; the box is off until the agent ticks it (v217)', expect:'1/0/0/0|true|true|false',
     check:()=>{ const n = (c, f) => { window._stRun(c); if(f) f(); window.calculate(true); return generatePDF(state.lastQuote).doc.output().split('(CUSTOMER OPTION FORM)').length - 1; };
                 const car = pt => ['privateCar','s2','B',2,600000,'petrol',pt,2,0,0,0,0], keep = $('optForm').checked; $('optForm').checked = true;
                 try{ const a = [n(car('comprehensive'), () => { state.switches.llDrv = true; })]; const q = state.lastQuote;
@@ -24332,7 +24333,7 @@ const VERIFIED_CASES = [
                   const rs = [...t.slice(t.indexOf('(CUSTOMER OPTION FORM)')).matchAll(/\(Rs\. ([\d,]+)\)/g)].map(m => +m[1].replace(/,/g, ''));
                   const sumOk = rs[0] + rs[1] + rs[2] + rs[3] === Math.round(q.subtotal) && rs[4] === Math.round(q.subtotal) && rs[6] === Math.round(q.total);
                   a.push(n(car('odOnly')), n(['commercial','s1','B',2,600000,'diesel','comprehensive',2,0,0,0,1])); $('optForm').checked = false; a.push(n(car('comprehensive')));
-                  return a.join('/') + '|' + sumOk + '|' + (yEnd < 820 && D.getNumberOfPages() === p0 + 1); } finally { $('optForm').checked = keep; } } },
+                  return a.join('/') + '|' + sumOk + '|' + (yEnd < 820 && D.getNumberOfPages() === p0 + 1) + '|' + $('optForm').defaultChecked; } finally { $('optForm').checked = keep; } } },
   { label:'Bundled Private Car, Engine Protect discount (INLIAS R/432702/31/2027/2054, 27-09-2026): new Honda Amaze 1001-1500cc, Zone B, 3-year package, IDV 8,81,000, SIP 90%, Nil Dep less 40%: basic OD 28,113, SIP 25,302, Engine Protect 1,410 less 212 (CC 1500 or less and IDV Rs.10 lakh or less) = 1,198, Nil Dep 3,260 less 1,304 = 1,956, Return to Invoice 881 (0.10% of IDV under the revised RTI guidelines of 01-10-2026; the INLIAS sheet, issued before them, charged 2,643 at 0.30%), Consumables 881, TP 10,640, PA owner-driver 900, LL paid driver 150, total premium 19,417, total 22,913 (the discount used to be dropped for Bundled policies)', expect:'28113/25302/1410/1198/3260/1956/881/881/10640/19417/22913',
     check:()=>{ window._stRun(['privateCar','s2','B',0,881000,'petrol','comprehensive',0,0,0,0,0]);
                 state.policyTerm = '3yr'; state.cpaTerm = '3yr'; state.llTerm = '3yr'; state.switches.llDrv = true;
@@ -30499,7 +30500,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v216 · Four-layer motor structure, Sections I to IV, Customer Option Form; Owner PA automatic; no PA Unnamed on GCCV; Telugu removed</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v217 · Customer Option Form only when ticked</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
