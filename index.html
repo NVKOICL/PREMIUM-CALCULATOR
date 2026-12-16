@@ -1447,17 +1447,22 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
     sectionShop:   { card:'shkResultCard',  on:disp },
     sectionOffice: { card:'oumResultCard',  on:disp },
     sectionCar:    { card:'ce-result-card', on:vis },
-    sectionFire:   { card:'result-card',    on:vis }
+    sectionFire:   { card:'result-card',    on:vis },
+    /* v221: Motor recalculates by itself, so it is greyed only when a recalculation is refused (oiclHold) */
+    sectionMotor:  { card:'resultCard',     on:vis, auto:true }
   };
   function cardOf(id){ return STALE[id] ? document.getElementById(STALE[id].card) : null; }
   function secOf(t){ var s = t && t.closest ? t.closest('.product-section') : null; return s && STALE[s.id] ? s.id : null; }
-  function mark(id){
-    var c = cardOf(id); if(!c || !STALE[id].on(c) || c.classList.contains('quote-stale')) return;
+  function noteOf(id){ return document.querySelector('.oicl-stale-note[data-for="' + id + '"]'); }
+  function mark(id, msg){
+    var c = cardOf(id); if(!c || !STALE[id].on(c)) return;
+    if(c.classList.contains('quote-stale')){ if(msg && noteOf(id)) noteOf(id).textContent = msg; return; }
     c.classList.add('quote-stale');
     var n = document.createElement('div'); n.className = 'oicl-stale-note'; n.setAttribute('data-for', id); n.setAttribute('role', 'status');
-    n.textContent = 'Inputs changed. Tap Calculate Premium to update the quote.';
+    n.textContent = msg || 'Inputs changed. Tap Calculate Premium to update the quote.';
     c.parentNode.insertBefore(n, c);
   }
+  window.oiclHold = function(id, why){ mark(id, 'Quote not updated: ' + why + '. The figures below are the earlier quote.'); };
   window.oiclFresh = function(id){
     var c = cardOf(id); if(c) c.classList.remove('quote-stale');
     document.querySelectorAll('.oicl-stale-note[data-for="' + id + '"]').forEach(function(n){ n.remove(); });
@@ -1465,7 +1470,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
   /* a result that was cleared (New Quote, a failed check) takes its note with it */
   function sync(id){ setTimeout(function(){ var c = cardOf(id); if(c && c.classList.contains('quote-stale') && !STALE[id].on(c)) window.oiclFresh(id); }, 0); }
   function onEdit(e){
-    var t = e.target, id = secOf(t); if(!id) return;
+    var t = e.target, id = secOf(t); if(!id || STALE[id].auto) return;
     var c = cardOf(id); if(c && c.contains(t)) return;
     if(!t.matches || !t.matches('input,select,textarea')) return;
     /* a select or tick box fires input and then change; where the tab recalculates on the first,
@@ -1482,11 +1487,12 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
     var c = cardOf(id), b = t.closest('button,[onclick],.wc-item');
     if(!b){ return; }
     if(c && c.contains(b)){
-      if(c.classList.contains('quote-stale') && b.tagName === 'BUTTON' && b.closest('.quote-actions') && !/new/i.test(b.id || '')){
-        e.preventDefault(); e.stopPropagation(); say('Inputs changed. Tap Calculate Premium first.');
+      if(c.classList.contains('quote-stale') && b.tagName === 'BUTTON' && b.closest('.quote-actions') && !/new|reset/i.test(b.id || '')){
+        e.preventDefault(); e.stopPropagation(); say(STALE[id].auto && noteOf(id) ? noteOf(id).textContent : 'Inputs changed. Tap Calculate Premium first.');
       }
       sync(id); return;
     }
+    if(STALE[id].auto) return;
     if(b.closest('.sticky-calc-wrap') || /calc/i.test(b.id || '')){ sync(id); return; }
     mark(id); sync(id);
   }, true);
@@ -12230,7 +12236,7 @@ function updateZoneHint(){
 /* ── Brand-new vehicle → auto-select the bundled long-term Package ──
    When the registration date is today (a vehicle bought today), Private Car and
    Two-Wheeler are sold as a bundled 1+3 / 1+5 package. Auto-select Comprehensive
-   (Package) with a 3-yr term for Private Car and a 5-yr term for Two-Wheeler.
+   (Package) with a 3-yr term for Private Car and a 5-yr term for Two-Wheeler; TP Only stays TP Only.
    Only fires for a today's-date registration and only for these two classes;
    the user can still override the term afterwards. */
 function autoBundleForNewVehicle(){
@@ -12244,7 +12250,9 @@ function autoBundleForNewVehicle(){
   let changed = false;
   if(isToday){
     // Brand-new vehicle → bundled long-term Package (Comprehensive + 3/5 yr).
-    if($('polComp') && !$('polComp').checked){ $('polComp').checked = true; changed = true; }
+    /* v221: a TP Only choice is kept (it takes the long term below). Only a standalone OD, which a new vehicle cannot have,
+       moves to Package, and the change is announced so the IDV box and covers follow it. */
+    if($('polOD') && $('polOD').checked){ $('polComp').checked = true; $('polComp').dispatchEvent(new Event('change', { bubbles:true })); changed = true; }
     if(state.policyTerm !== bundledTerm){ state.policyTerm = bundledTerm; changed = true; }
   } else if(state.policyTerm === bundledTerm){
     // Not registered today (a renewal / used vehicle) → don't leave a stale bundled
@@ -13310,6 +13318,11 @@ document.querySelectorAll('input[name="policy"]').forEach(r=>{
   r.addEventListener('change',()=>{
     // OD-related sections show for Package + SAOD, hidden only for TP Only
     const showOD = $('polComp').checked || $('polOD').checked;
+    /* v221: a quick quote of another policy type is no longer what is on the form */
+    const mp = MOTOR_PRESETS.find(p => p.key === state.motorPreset);
+    if(mp && mp.policy !== ($('polComp').checked ? 'comprehensive' : $('polOD').checked ? 'odOnly' : 'thirdParty')){
+      state.motorPreset = null; document.querySelectorAll('#motorPresets .preset-chip.active').forEach(b => b.classList.remove('active'));
+    }
     document.querySelectorAll('.comp-only').forEach(el=>el.classList.toggle('visible', showOD));
     // PA + LL covers belong to the liability side — they don't apply to
     // Standalone OD, so hide them for SAOD.
@@ -14329,7 +14342,12 @@ function calculate(silent=false){
   if(data.policyType !== 'thirdParty' && (!data.idv || data.idv <= 0)){ markError('idv','Enter IDV'); ok=false; }
   if((data.vehicleType === 'twoWheelerHire' || data.vehicleType === 'pccv') && data.paxCount <= 0){ markError('paxCount','Enter passenger count'); ok=false; }
   if(!data.switches.cpa && data.policyType !== 'odOnly' && !isTrailerSlab(data.vehicleType, data.slab) && !data.cpaWhy){ markError('cpaWhy','Owner PA is mandatory: select the reason or switch it on'); ok=false; }
-  if(!ok){ if(!silent){ toast('Please fill required fields'); motorShowFirstError(); } return; }
+  if(!ok){
+    const why = (document.querySelector('#sectionMotor .field.has-error .error') || {}).textContent || 'Please fill required fields';
+    oiclHold('sectionMotor', why);
+    if(!silent){ toast(why); motorShowFirstError(); }
+    return;
+  }
   if(_motorValidateOnly) return true;   /* v206 (B6): required-field pass only */
 
   const ageMonths = getAgeMonths();
@@ -15438,7 +15456,7 @@ function calculate(silent=false){
     fuelCfg, generatedAt: new Date()
   };
   state.hasCalcedOnce = true;
-  renderResult(state.lastQuote, silent);
+  renderResult(state.lastQuote, silent); oiclFresh('sectionMotor');
 
   $('calcBtn').classList.add('live');
   $('calcBtnLabel').textContent = 'Live · Recalculate';
@@ -17469,8 +17487,9 @@ $('resetBtn').addEventListener('click', ()=>{
   /* this reset runs after the policy-type change that would have applied them, so run the
      automatic switches again - IMT-23 on the commercial classes */
   updateAll();
+  autoBundleForNewVehicle();   /* v221: the date is today again, so the same term as on opening the page */
 
-  state.hasCalcedOnce = false;
+  state.hasCalcedOnce = false; clearTimeout(autoCalcTimer);   /* v221: no "Enter IDV" on a form that was only just cleared */
   $('calcBtn').classList.remove('live');
   $('calcBtnLabel').textContent = 'Calculate Premium';
 
@@ -24579,6 +24598,15 @@ const VERIFIED_CASES = [
                 const q = state.lastQuote, it = k => (q.addons.items || []).find(a => a.key === k) || {};
                 const ep = it('engineProtect'), nd = it('nilDep');
                 $('occRate').value = ''; return [q.odBase, q.odDiscountAmt, ep.grossAmount, ep.amount, nd.grossAmount, nd.amount, it('rti').amount, it('consumables').amount, q.tpBase, q.subtotal, q.total].join('/'); } },
+  { label:'v221 a TP Only quote stays TP Only when the class changes or the registration date becomes today (it used to turn into Package with the IDV box hidden); a standalone OD moves to Package and the quick quote chip goes off; a refused recalculation greys the earlier quote and names the field, and the next good one clears it', expect:'twoWheeler/polTP/5yr|polComp/none/true|true/Enter IDV/false',
+    check:()=>{ const iso = localISO(), pol = () => document.querySelector('input[name="policy"]:checked').id, card = $('resultCard'), vis = card.classList.contains('visible'), mp = state.motorPreset, o = [];
+                const pick = id => { $(id).checked = true; $(id).dispatchEvent(new Event('change', { bubbles:true })); };
+                try{ window._stRun(['privateCar','s2','B',0,600000,'petrol','thirdParty',0,0,0,0,0]); pick('polTP'); $('regDate').value = iso; state.vehicleType = 'twoWheeler'; state.policyTerm = '1yr'; autoBundleForNewVehicle(); o.push([state.vehicleType, pol(), state.policyTerm].join('/'));
+                  state.motorPreset = 'tpOnly'; pick('polOD'); autoBundleForNewVehicle(); o.push([pol(), state.motorPreset || 'none', $('idvFieldWrap').classList.contains('visible')].join('/'));
+                  window._stRun(['privateCar','s2','B',2,600000,'petrol','comprehensive',2,0,0,0,0]); card.classList.add('visible'); $('idv').value = ''; window.calculate(true);
+                  const n = document.querySelector('.oicl-stale-note[data-for="sectionMotor"]'), a = [card.classList.contains('quote-stale'), n && n.textContent.includes('Enter IDV') ? 'Enter IDV' : 'no note'];
+                  $('idv').value = '600000'; window.calculate(true); o.push(a.concat(card.classList.contains('quote-stale')).join('/')); return o.join('|');
+                } finally { card.classList.toggle('visible', vis); state.motorPreset = mp; clearTimeout(autoCalcTimer); clearErrors(); } } },
   { label:'v220 long-term occupant covers (Head Office FSD V1.1, 08-12-2026): bundled private car 5 seats, 3-year term: liability 5 x 144 = 720, PA 5 x Rs.2 lakh x Rs.35 = 350; bundled two-wheeler 2 seats, 5-year term: liability 2 x 226 = 452, PA 2 x Rs.2 lakh x Rs.90 = 360; left at one year 250 / 120 and 100 / 80; PA sum insured Rs.15 lakh: car 5 x 15 x 12 = 900, two-wheeler 2 x 15 x 20 = 600; Rs.1 lakh is read as Rs.2 lakh', expect:'720/350|452/360|250/120|100/80|900|600|120',
     check:()=>{ const si = state.paUnSI, px = $('paUnPax').value, run = (car, term, cover, s) => {
                   window._stRun([car ? 'privateCar' : 'twoWheeler', 's2', 'B', 0, car ? 600000 : 90000, 'petrol', 'comprehensive', 0, 0, 0, 0, 0]);
@@ -30755,7 +30783,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v220 · occupant rates per HO FSD</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v221 · TP Only kept, refused recalculation greys the quote</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
