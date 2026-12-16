@@ -2829,6 +2829,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
         <label class="addon" for="hMigHff1"><input type="radio" name="hMig" id="hMigHff1" value="hff_1l" /><span class="addon-name">From Happy Family Floater Rs. 1 lakh</span><small>Year 1: 25% &middot; Year 2: 20%</small></label>
         <label class="addon" for="hMigHff"><input type="radio" name="hMig" id="hMigHff" value="hff_above" /><span class="addon-name">From Happy Family Floater above Rs. 1 lakh</span><small>5% one-time, +5% if a higher SI is opted</small></label>
         <label class="addon" for="hMigInd"><input type="radio" name="hMig" id="hMigInd" value="individual_mc" /><span class="addon-name">From Individual Mediclaim</span><small>5% one-time, +5% if a higher SI is opted</small></label>
+        <label class="addon" for="hMigBsp"><input type="radio" name="hMig" id="hMigBsp" value="bank_saathi" /><span class="addon-name">From Bank Saathi</span><small>Benefit comparison only &middot; no migration discount</small></label>
       </div>
     </div>
 
@@ -9723,6 +9724,29 @@ window.OUM.VERIFIED = [
 
     <div class="hint" style="margin-top:10px;font-size:11px;color:var(--mute);line-height:1.5">
       Each floater group is independently priced: <strong>eldest of the group = 100%, second eldest = 75%, others = 50%.</strong>
+    </div>
+  </section>
+
+  <!-- v218: previous policy is Bank Saathi - benefit comparison -->
+  <section class="card h-calc-card">
+    <div class="section-label">Previous Policy <span style="font-weight:400;font-size:10px;color:var(--mute);text-transform:none;letter-spacing:0">(if migrating from an existing policy)</span></div>
+    <label class="addon" for="yMigBsp"><input type="checkbox" id="yMigBsp" /><span class="addon-name">Previous policy is Bank Saathi</span><small>Benefit comparison only &middot; no change in premium</small></label>
+    <div id="yMigCmpWrap" style="display:none;margin-top:12px">
+      <div class="section-label">Benefit Comparison <span style="font-weight:400;font-size:10px;color:var(--mute);text-transform:none;letter-spacing:0">(existing policy against Youth Eco Care)</span></div>
+      <div class="field" id="yMigPrevSiWrap">
+        <label class="lbl" for="yMigPrevSi" id="yMigPrevSiLbl">Existing policy Sum Insured</label>
+        <select id="yMigPrevSi" style="width:100%;padding:12px;font-weight:600;font-size:16px"></select>
+      </div>
+      <div class="hint" id="yMigCmpHead" style="margin:0 0 8px"></div>
+      <div class="switch-row" id="yMigCmpRow">
+        <div class="info">
+          <div class="t">Add the comparison to the quote PDF</div>
+          <div class="s">A table of every benefit, existing policy against the plan quoted, printed after the premium page</div>
+        </div>
+        <div class="switch on" id="yMigCmpSwitch"><input type="checkbox" id="yMigCmp" checked /></div>
+      </div>
+      <button class="btn btn-secondary" type="button" id="yMigCmpBtn" style="width:100%;margin-top:10px">View benefit comparison</button>
+      <div id="yMigCmpTable" style="display:none;overflow-x:auto"></div>
     </div>
   </section>
 
@@ -19650,7 +19674,10 @@ const yState = {
   // For floater-floater: two separate groups
   group1: [{ age: 35 }],
   group2: [{ age: 30 }],
-  discounts: { family: false, online: false, tpa: false }
+  discounts: { family: false, online: false, tpa: false },
+  bankSaathi: false,        // v218: the previous policy is Bank Saathi
+  migPrevSi: 500000,        // v218: its Sum Insured, for the benefit comparison
+  migCompare: true          // v218: print the comparison in the quote PDF
 };
 
 function yFmt(n) { return Math.round(n).toLocaleString('en-IN'); }
@@ -19871,6 +19898,7 @@ function yecCalculate() {
 
 // ── Render result ──
 function yecCalcAndShow() {
+  try{ if(typeof hMigRenderUI === 'function') hMigRenderUI('yMig'); }catch(e){ console.error('migration comparison skipped:', e); }   /* v218: follows the plan, Sum Insured and members */
   // Validation: every member needs valid age
   let allValid = true;
   const checkList = yState.basis === 'floater_floater'
@@ -20043,6 +20071,28 @@ function makeYecSwitch(switchId, cbId, stateSet) {
 makeYecSwitch('yecFamDiscSwitch', 'yecFamDisc', v => yState.discounts.family = v);
 makeYecSwitch('yecOnlineDiscSwitch', 'yecOnlineDisc', v => yState.discounts.online = v);
 makeYecSwitch('yecTpaDiscSwitch', 'yecTpaDisc', v => yState.discounts.tpa = v);
+
+/* v218: previous policy is Bank Saathi - benefit comparison controls */
+document.getElementById('yMigBsp').addEventListener('change', e => {
+  yState.bankSaathi = e.target.checked;
+  hMigRenderUI('yMig');
+});
+document.getElementById('yMigPrevSi').addEventListener('change', e => {
+  yState.migPrevSi = parseInt(e.target.value, 10);
+  hMigRenderUI('yMig');
+});
+document.getElementById('yMigCmpSwitch').addEventListener('click', () => {
+  const cb = document.getElementById('yMigCmp');
+  cb.checked = !cb.checked;
+  yState.migCompare = cb.checked;
+  document.getElementById('yMigCmpSwitch').classList.toggle('on', cb.checked);
+});
+document.getElementById('yMigCmpBtn').addEventListener('click', () => {
+  const box = document.getElementById('yMigCmpTable'), show = box.style.display === 'none';
+  box.style.display = show ? 'block' : 'none';
+  document.getElementById('yMigCmpBtn').textContent = show ? 'Hide benefit comparison' : 'View benefit comparison';
+  if(show) hMigRenderUI('yMig');
+});
 
 // Calculate button
 /* v206 (B5): the button ends at the result, or says what is missing */
@@ -20591,9 +20641,11 @@ function drawOSSSBenefitPages(doc, selectedPlan, si, isFloater, collect){
   row('Critical Illness additional SI\nExcludes Cumulative Bonus',
       ['Not available', atLeast(2000000,'Additional 10% of Sum Insured'),
        'Additional 10% of Sum Insured']);
-  row('Medical second opinion \u2014 floater\n11 specified critical illnesses',
-      ['Not available','Rs.10,000 per year',
-       band([[5000000,'Rs.15,000 per year'],[null,'Rs.30,000 per year']])], {zebra:true});
+  /* v218: the prospectus gives individual Sum Insured half the floater limit; the floater figure was printed on both */
+  row('Medical second opinion' + (isFloater ? ' \u2014 floater' : ' \u2014 per insured') + '\n11 specified critical illnesses',
+      ['Not available', isFloater ? 'Rs.10,000 per year' : 'Rs.5,000 per year',
+       isFloater ? band([[5000000,'Rs.15,000 per year'],[null,'Rs.30,000 per year']])
+                 : band([[5000000,'Rs.7,500 per year'],[null,'Rs.15,000 per year']])], {zebra:true});
 
   section('F   NON-NETWORK, MATERNITY, DOMICILIARY & OTHER BENEFITS');
   row('Non-network hospital co-payment', ['10% co-payment','5% co-payment','NIL \u2014 no co-payment'], {zebra:true});
@@ -20678,7 +20730,7 @@ function drawOSSSBenefitPages(doc, selectedPlan, si, isFloater, collect){
   row('Dependent children \u2014 natural or legally adopted',
       ['Day 1 to 18 years','Day 1 to 18 years','Day 1 to 18 years'], {zebra:true});
   row('Minimum family size',
-      ['2 persons','2 persons','2 persons']);
+      isFloater ? ['2 persons','2 persons','2 persons'] : ['1 person','1 person','1 person']);   /* two persons is the floater rule only */
   span('The ROYAL plan is the only one that admits grandparents and grandparents-in-law. ELITE and ROYAL both admit unmarried '
      + 'dependent siblings and allow a cross combination of parents and parents-in-law; PREMIUM does not.');
 
@@ -20815,15 +20867,21 @@ function drawOSSSBenefitPages(doc, selectedPlan, si, isFloater, collect){
    Floater Policy-2024 and Oriental Mediclaim (Individual) prospectuses. Each
    entry is matched to a schedule row by the start of its label; a schedule row
    with no entry is left out of the comparison.
+
+   v218: Bank Saathi as the existing policy (HMIG_BSP, from the Bank Saathi
+   Policy 2026 - Group prospectus), against Sampoorna Swasthya Suraksha or
+   Youth Eco Care (read from drawYECBenefitPages the same way).
    ══════════════════════════════════════════════════════════════════════════ */
 const HMIG_HFF_SI = [1,2,3,4,5,6,7,8,9,10,12,15,18,20,25,30,40,50].map(function(l){ return l*100000; });
 const HMIG_OMP_SI = [1,1.5,2,2.5,3,3.5,4,4.5,5,6,7,8,9,10,12,15,18,20,25,30,40,50].map(function(l){ return l*100000; });
 const HMIG_NA = 'Not available';
 function hMigRs(n){ return 'Rs.' + Math.round(n).toLocaleString('en-IN'); }
 function hMigHffPlan(si){ return si <= 500000 ? 'Silver' : si <= 1000000 ? 'Gold' : si <= 2000000 ? 'Diamond' : 'Platinum'; }
+const HMIG_BSP_SI = [2,3,4,5,6,8,10,15,20,25].map(function(l){ return l*100000; });
 function hMigSiText(v){ return 'Rs. ' + (v/100000) + ' Lakh'; }
 function hMigSiList(mig){
   if(mig === 'individual_mc') return HMIG_OMP_SI;
+  if(mig === 'bank_saathi') return HMIG_BSP_SI;
   if(mig === 'hff_1l') return [100000];
   return HMIG_HFF_SI.filter(function(v){ return v > 100000; });
 }
@@ -20834,6 +20892,7 @@ function hMigPrev(st){
   const list = hMigSiList(st.migration);
   const si = list.indexOf(st.migPrevSi) >= 0 ? st.migPrevSi : (list.indexOf(500000) >= 0 ? 500000 : list[0]);
   if(st.migration === 'individual_mc') return { kind:'OMP', name:'Individual Mediclaim', plan:'', si:si };
+  if(st.migration === 'bank_saathi') return { kind:'BSP', name:'Bank Saathi', plan: si <= 500000 ? 'A' : 'B', si:si };
   return { kind:'HFF', name:'Happy Family Floater', plan:hMigHffPlan(si), si:si };
 }
 const HMIG_HFF_AMB = { Silver:[1000,3000], Gold:[2000,6000], Diamond:[3000,8000], Platinum:[5000,15000] };
@@ -20938,6 +20997,137 @@ const HMIG_ROWS = [
     hff:function(){ return '2 persons'; },
     omp:function(){ return 'Proposer alone, or with family'; } }
 ];
+/* v218: Bank Saathi Policy 2026 - Group. [start of the schedule label, cover under Plan A or B at Sum Insured s, schedule label].
+   One list serves both schedules; a Youth Eco Care label that differs has its own entry. */
+function hMigBspCap(a, b, note){ return function(p){ return 'Up to ' + hMigRs(p === 'A' ? a : b) + (note ? '\n' + note : ''); }; }
+function hMigBspPct(s, pct, cap){ return 'Up to ' + hMigRs(Math.min(s*pct, cap)) + ' per policy period\n' + Math.round(pct*100) + '% of Sum Insured, max ' + hMigRs(cap); }
+function hMigAlways(v){ return function(){ return v; }; }
+function hMigBspCaps(p, s){
+  const v = function(a, b){ return hMigRs(p === 'A' ? a : b); };
+  return 'Limits apply\nKnee or hip replacement, one side, excluding implant: ' + v(135000,165000) + '; piles, fistula, fissure, tonsillitis, sinusitis: ' + v(20000,30000)
+       + '; benign prostatic hypertrophy, hernia: ' + v(40000,50000) + '; appendicitis, gall bladder stones: ' + v(30000,40000) + '; hysterectomy: ' + v(40000,50000)
+       + '; age-related macular degeneration: ' + hMigRs(Math.min(s*0.10, s <= 1000000 ? 50000 : 150000)) + ' per policy period';
+}
+const HMIG_ASPER = hMigAlways('As per the limits of Sum Insured');
+const HMIG_BSP_MENTAL = 'only with two or more of: suicidal, aggressive or violent behaviour, no response to out-patient treatment';
+const HMIG_BSP = [
+  ['Room, Boarding', function(p,s){ return s <= 1000000 ? '1% of Sum Insured per day\n' + hMigRs(s*0.01) + ' per day'
+      : hMigRs(10000 + (s-1000000)*0.005) + ' per day\n1% of Rs.10 lakh plus 0.5% of every Rs.1 lakh above it'; }],
+  /* above Rs.10 lakh the prospectus prints only the increment, so no rupee figure is worked out */
+  ['Intensive Care Unit', function(p,s){ return s <= 1000000 ? '2% of Sum Insured per day\n' + hMigRs(s*0.02) + ' per day'
+      : '1% of every Rs.1 lakh of Sum Insured above Rs.10 lakh\nAs worded in the prospectus; the daily limit is the one on your policy schedule'; }],
+  ['Pre / Post Hospitalisation', hMigAlways('30 + 60 days')],
+  ['Day care procedures', hMigAlways('Covered\nListed procedures')],
+  ['Surgeon, anaesthetist', HMIG_ASPER],
+  ['Anaesthesia, blood', HMIG_ASPER],
+  ['Diagnostics and X-ray', hMigAlways('As per the limits of Sum Insured\nProsthetic devices only when implanted during surgery; external devices are not covered')],
+  ['Cataract limit per eye', hMigBspCap(32000, 40000, 'Including the lens; 2-year waiting period')],
+  ['Room rent upgradation add-on', hMigAlways(HMIG_NA)],
+  ['Specific disease capping', function(p,s,c){ return c.product !== 'YEC' && c.plan === 'Premium' ? 'Applies — limits listed below' : hMigBspCaps(p,s); }],
+  ['Unilateral Total Knee', hMigBspCap(135000, 165000, 'Excluding implant')],
+  ['Bilateral Total Knee', hMigAlways('No limit stated for both knees together')],
+  ['Unilateral Total Hip', hMigBspCap(135000, 165000, 'Excluding implant')],
+  ['Bilateral Total Hip', hMigAlways('No limit stated for both hips together')],
+  ['Piles, Fistula', hMigBspCap(20000, 30000)],
+  ['Benign Prostatic', hMigBspCap(40000, 50000)],
+  ['Appendicitis, Chole', hMigBspCap(30000, 40000, 'Appendicitis, gall bladder stones')],
+  ['Hysterectomy', hMigBspCap(40000, 50000)],
+  ['Internal congenital', hMigAlways('Up to the Sum Insured\nInternal congenital disease; nothing separate is stated for genetic disorders')],
+  ['Age-related macular', function(p,s){ return hMigBspPct(s, 0.10, s <= 1000000 ? 50000 : 150000); }],
+  ['Road ambulance', function(p,s){ return 'Up to ' + (p === 'A' ? 'Rs.1,000' : 'Rs.2,000') + ' per illness\n' + hMigRs(Math.min(s*0.01, p === 'A' ? 3000 : 10000)) + ' per policy period'; }],
+  ['Air ambulance', hMigAlways(HMIG_NA)],
+  ['Daily hospital cash', function(p,s){ return p === 'A' ? HMIG_NA : hMigRs(s*0.001) + ' per day (0.1% of SI)\nMax 10 days per illness; 1.5% of SI per policy period'; }],
+  ['Attendant allowance', function(p){ return p === 'A' ? HMIG_NA : 'Rs.500 per day, child of 90 days to 10 years\nMax 10 days per illness, 15 days per policy period'; }],
+  ['Restoration of Sum Insured', hMigAlways(HMIG_NA)],
+  ['Cumulative Bonus per claim-free year', hMigAlways(HMIG_NA)],
+  ['Alternative to Cumulative Bonus', hMigAlways(HMIG_NA)],
+  ['Pre-Existing Disease waiting', hMigAlways('3 Years')],
+  ['PED buyback option', hMigAlways(HMIG_NA)],
+  ['Initial waiting', hMigAlways('15 days')],
+  ['Diabetes', hMigAlways('90 days')],
+  ['Moratorium', hMigAlways('5 Years continuous')],
+  ['Modern treatment & mental', function(p,s){ return hMigModern(s) + '; mental illness 10% of SI, max ' + (p === 'A' ? 'Rs.50,000' : 'Rs.1,50,000') + ', ' + HMIG_BSP_MENTAL; }],
+  ['Modern treatment', function(p,s){ return hMigModern(s); }],
+  ['Mental illness cover', function(p,s){ return hMigBspPct(s, 0.10, p === 'A' ? 50000 : 150000) + '; ' + HMIG_BSP_MENTAL; }],
+  ['Critical Illness additional SI', hMigAlways(HMIG_NA)],
+  ['Additional Sum Insured for Critical', hMigAlways(HMIG_NA)],
+  ['Medical second opinion', function(p){ return (p === 'A' ? 'Rs.5,000' : 'Rs.10,000') + ' per policy period\n11 specified illnesses; hospitalisation claim must be admissible; once per illness per person in a lifetime'; }],
+  ['Non-network hospital co-payment', hMigAlways('No co-payment')],
+  ['Maternity', function(p,s){ return s >= 1000000 ? '2.5% of Sum Insured (' + hMigRs(s*0.025) + ')\n24-month wait; two deliveries in a lifetime; not with two or more living children'
+      : HMIG_NA + (p === 'B' ? '\nOnly for Sum Insured of Rs.10 lakh and above' : ''); }],
+  ['New born baby cover', hMigAlways('From day 1, up to the Sum Insured\nOn declaration and payment of premium')],
+  ['Assisted reproduction', function(p){ return p === 'A' ? HMIG_NA : 'Up to Rs.1,00,000, once in a lifetime\n36-month wait; not if the couple has a living child'; }],
+  ['Donor expenses — insured is DONOR', hMigAlways(HMIG_NA)],
+  ['Organ donor benefit — insured is DONOR', hMigAlways(HMIG_NA)],
+  ['Donor expenses — insured is RECIPIENT', hMigAlways('Up to the Sum Insured\nIn-patient expenses of the donor')],
+  ['Organ donor expenses — insured is RECIPIENT', hMigAlways('Up to the Sum Insured\nIn-patient expenses of the donor')],
+  ['Domiciliary hospitalisation', function(p,s){ return hMigBspPct(s, 0.10, p === 'A' ? 25000 : 50000); }],
+  ['Home care treatment', hMigAlways(HMIG_NA)],
+  ['Animal / dog bite immunisation', hMigAlways('Max Rs.5,000 per policy period\nPart of the domiciliary limit')],
+  ['AYUSH treatment', function(p,s){ return 'Up to 25% of Sum Insured (' + hMigRs(s*0.25) + ')\nIn-patient treatment'; }],
+  ['HIV / AIDS cover', hMigAlways('Covered')],
+  ['HIV / AIDS', hMigAlways('Covered · SAARC not available')],
+  ['OPD dental', hMigAlways(HMIG_NA)],
+  ['Health check-up', hMigAlways(HMIG_NA)],
+  ['Cost of health check-up', hMigAlways(HMIG_NA)],
+  ['Teleconsultation', hMigAlways('Max Rs.2,000 per family per policy period')],
+  ['Telemedicine', hMigAlways('Max Rs.2,000 per family per policy period')],
+  ['Inbuilt accidental death / PTD', hMigAlways(HMIG_NA)],
+  ['Optional Personal Accident add-on', hMigAlways(HMIG_NA)],
+  ['Specialised oncology outside India', hMigAlways(HMIG_NA)],
+  ['Voluntary co-payment', hMigAlways(HMIG_NA)],
+  ['Basis of cover offered', hMigAlways('Family cover\nOne premium for a family of up to 5 members')],
+  ['Entry age', hMigAlways('Proposer 18 to 70 years · Renewable every year\nWhile the proposer holds the account with the partner bank')],
+  ['Sum Insured range', hMigAlways('Rs.2 lakh to Rs.25 lakh')],
+  ['Policy term', hMigAlways('1 year')],
+  ['Members eligible under this plan', hMigAlways('Self + Spouse + up to 3 Dependent Children')],
+  ['Cross combination of parents', hMigAlways('Not available\nParents and parents-in-law cannot be covered')],
+  ['Dependent siblings', hMigAlways('Not available')],
+  ['Self and legally wedded spouse', hMigAlways('Covered')],
+  ['Dependent children — natural or legally adopted', function(p,s,c){ return c.product === 'YEC' ? 'Up to 18 years\nFrom 1 day old'
+      : 'Day 1 to 18 years, up to three children\nSon up to 26 if a dependent student; daughter until married; divorced or widowed daughter at any age'; }],
+  ['Maximum dependent children', hMigAlways('3 children')],
+  ['Male child in continued education', hMigAlways('Up to 26 years')],
+  ['Female child', hMigAlways('Until she marries')],
+  ['Divorced or widowed daughter', hMigAlways('Covered irrespective of age')],
+  ['Physically or mentally challenged child', hMigAlways('No separate age provision')],
+  ['Minimum family size', hMigAlways('Proposer alone, or with family')]
+];
+/* Youth Eco Care terms that its benefit schedule carries in notes rather than rows: [schedule row they follow, row] */
+const HMIG_YEC_EXTRA = [
+  ['Cataract limit per eye', 'Specific disease capping', 'No disease-wise limits\nOther than the cataract limit above'],
+  ['Daily hospital cash', 'Attendant allowance', 'Not available'],
+  ['Maternity', 'New born baby cover', 'Can be added from day 1 to day 90\nOn pro-rata premium'],
+  ['Dependent children', 'Maximum dependent children', '4 children']
+];
+/* conditions of the quoted plan that sit in a note below its schedule row and change what the figure is worth */
+function hMigQuotedNote(st, head, value){
+  if(/^Not available/i.test(value)) return '';
+  const is = function(t){ return head.indexOf(t) === 0; }, single = st.basis === 'individual';
+  if(is('Maternity')) return 'Not with two or more living children; cover must have run 24 months for both spouses';
+  if(st.product === 'YEC') return is('Daily hospital cash') ? '3-day deductible: nothing is paid for the first 3 days'
+    : is('Domiciliary') ? '3-day deductible'
+    : is('Additional Sum Insured for Critical') ? 'Used only after the base Sum Insured is consumed'
+    : is('Initial waiting') ? 'Nor after 12 months of continuous cover' : '';
+  if(is('Daily hospital cash') || is('Attendant allowance')) return '5-day deductible: nothing is paid for the first 5 days of each illness';
+  if(is('Assisted reproduction')) return 'Part of the Sum Insured; not if the couple has a living child';
+  if(is('Medical second opinion')) return 'Hospitalisation claim must be admissible; once per illness per person in a lifetime';
+  if(is('Critical Illness additional SI')) return 'Used before the base Sum Insured' + (single ? '' : '; once used up, not available to the other members');
+  if(is('Donor expenses — insured is DONOR')) return 'After 12 months of continuous cover';
+  if(is('Restoration of Sum Insured')){
+    const who = single ? '; then only for a different illness or injury' : '; then only for the other members';
+    return st.plan === 'Premium' ? 'Only when a single claim, other than the first, exceeds the Sum Insured' + who
+         : st.plan === 'Elite' ? 'Only when a single claim exceeds the Sum Insured' + who
+         : st.si < 5000000 ? 'Only when one member alone uses up the Sum Insured' + who : 'Once the Sum Insured is fully used; for later claims in the same policy period';
+  }
+  return '';
+}
+/* the Youth Eco Care card as a comparison state */
+function hMigYecState(){
+  const list = yState.basis === 'floater_floater' ? yState.group1.concat(yState.group2) : yState.members;
+  return { product:'YEC', migration: yState.bankSaathi ? 'bank_saathi' : 'none', migPrevSi: yState.migPrevSi, plan: yState.plan, si: yState.si,
+           basis: yState.basis, family: list.length > 1 };
+}
 /* notes printed under the comparison, on screen and in the PDF */
 function hMigNotes(c){
   const n = ['This comparison is a summary to help you see what changes on migration. Limits of the existing policy are those of its current '
@@ -20945,7 +21135,8 @@ function hMigNotes(c){
            + 'Continuity benefits earned under the existing policy are carried over on migration.'];
   if(c.prev.kind === 'OMP' && c.floater) n.push('Under Individual Mediclaim each member has a separate Sum Insured. On a family floater the one Sum Insured shown is shared by all the members covered.');
   if(c.prev.kind === 'HFF') n.push('Optional covers held under the existing policy, such as Personal Accident or Life Hardship Survival Benefit, are not compared here.');
-  else n.push('Optional covers held under the existing policy, such as Personal Accident, are not compared here.');
+  else if(c.prev.kind === 'OMP') n.push('Optional covers held under the existing policy, such as Personal Accident, are not compared here.');
+  if(c.prev.kind === 'BSP') n.push('Apply for migration at least 30 days before the Bank Saathi policy falls due for renewal. Waiting periods apply afresh on any increase in Sum Insured.');
   return n;
 }
 /* a document that accepts every drawing call and draws nothing */
@@ -20967,29 +21158,44 @@ function hMigCompareData(st){
   const prev = hMigPrev(st);
   if(!prev) return null;
   const got = [];
-  drawOSSSBenefitPages(hMigNullDoc(), st.plan, st.si, st.basis !== 'individual', got);
+  const yec = st.product === 'YEC';
+  if(yec){
+    drawYECBenefitPages(hMigNullDoc(), st.plan, st.si, !!st.family, got);
+    HMIG_YEC_EXTRA.forEach(function(x){
+      const i = got.findIndex(function(r){ return r.label.indexOf(x[0]) === 0; });
+      if(i >= 0) got.splice(i + 1, 0, { sec: got[i].sec, label: x[1], value: x[2] });
+    });
+  } else drawOSSSBenefitPages(hMigNullDoc(), st.plan, st.si, st.basis !== 'individual', got);
   const rows = [];
   let capped = false;
   got.forEach(function(r){
     const letter = String(r.sec).charAt(0);
     if('ABCDEFGHI'.indexOf(letter) < 0) return;
-    const head = r.label.split('\n')[0];
+    /* a schedule label whose name itself runs on to a second line ends its first line with a comma */
+    const parts = r.label.replace(/,\n/g, ', ').split('\n'), head = parts[0];
     const e = HMIG_ROWS.find(function(x){ return head.indexOf(x.m) === 0; });
     let v;
-    if(e) v = prev.kind === 'HFF' ? e.hff(prev.plan, prev.si) : e.omp(prev.si);
+    if(prev.kind === 'BSP'){
+      const b = HMIG_BSP.find(function(x){ return head.toLowerCase().indexOf(x[0].toLowerCase()) === 0; });
+      if(!b) return;
+      v = b[1](prev.plan, prev.si, st);
+    }
+    else if(e) v = prev.kind === 'HFF' ? e.hff(prev.plan, prev.si) : e.omp(prev.si);
     else if(letter === 'A' && capped) v = 'No separate limit';     /* the capped ailments listed under the Premium plan */
     else return;
     if(head.indexOf('Specific disease capping') === 0) capped = true;
     /* the note under a schedule label states the quoted plan's own terms, so it goes with that plan's figure */
-    const sub = r.label.split('\n').slice(1).join(' ');
-    rows.push({ sec: String(r.sec).replace(/^[A-Z]\s+/, ''), label: head, prev: v,
-                osss: r.value + (sub && !/set out in full below/i.test(sub) && !/^(Not available|Not applicable)/i.test(r.value) ? '\n' + sub : '') });
+    const sub = parts.slice(1).join(' '), more = hMigQuotedNote(st, head, r.value);
+    /* the Sampoorna prospectus offers the waiting-period buyback on fresh proposals, not on migrated or ported policies */
+    const val = head.indexOf('PED buyback option') === 0 ? 'Not available\nOffered on fresh proposals only, not on migration'
+      : r.value + (sub && !/(set out|listed) in full below/i.test(sub) && !/^(Not available|Not applicable)/i.test(r.value) ? '\n' + sub : '') + (more ? '\n' + more : '');
+    rows.push({ sec: String(r.sec).replace(/^[A-Z]\s+/, ''), label: head, prev: v, osss: val });
   });
-  return { prev: prev, plan: st.plan, si: st.si, floater: st.basis !== 'individual', rows: rows };
+  return { product: yec ? 'YEC' : 'OSSS', prev: prev, plan: st.plan, si: st.si, floater: st.basis !== 'individual', rows: rows };
 }
 function hMigHeads(c){
-  return { prev: c.prev.name + (c.prev.plan ? ' — ' + c.prev.plan + ' Plan' : ''), prevSi: 'Sum Insured ' + hMigSiText(c.prev.si),
-           osss: 'Sampoorna Swasthya Suraksha — ' + c.plan + ' Plan', osssSi: 'Sum Insured ' + hMigSiText(c.si) };
+  return { prev: c.prev.name + (c.prev.plan ? ' — ' + (c.prev.kind === 'BSP' ? 'Plan ' + c.prev.plan : c.prev.plan + ' Plan') : ''), prevSi: 'Sum Insured ' + hMigSiText(c.prev.si),
+           osss: (c.product === 'YEC' ? 'Youth Eco Care — ' : 'Sampoorna Swasthya Suraksha — ') + c.plan + ' Plan', osssSi: 'Sum Insured ' + hMigSiText(c.si) };
 }
 /* on-screen table */
 function hMigTableHtml(c){
@@ -21008,25 +21214,29 @@ function hMigTableHtml(c){
   });
   return html + '</tbody></table>' + hMigNotes(c).map(function(t){ return '<div class="hint">' + esc(t) + '</div>'; }).join('');
 }
-function hMigRenderUI(){
-  const wrap = document.getElementById('hMigCmpWrap');
+/* v218: `id` is the card's id prefix - 'hMig' (Sampoorna, the default) or 'yMig' (Youth Eco Care) */
+function hMigRenderUI(id){
+  id = id || 'hMig';
+  const el = function(k){ return document.getElementById(id + k); };
+  const wrap = el('CmpWrap');
   if(!wrap) return;
-  const prev = hMigPrev(hState);
+  const own = id === 'yMig' ? yState : hState, st = id === 'yMig' ? hMigYecState() : hState;
+  const prev = hMigPrev(st);
   wrap.style.display = prev ? 'block' : 'none';
   if(!prev) return;
-  hState.migPrevSi = prev.si;
-  const sel = document.getElementById('hMigPrevSi'), list = hMigSiList(hState.migration);
-  const key = hState.migration + ':' + list.length;
+  own.migPrevSi = prev.si;
+  const sel = el('PrevSi'), list = hMigSiList(st.migration);
+  const key = st.migration + ':' + list.length;
   if(sel.dataset.key !== key){
     sel.innerHTML = list.map(function(v){ return '<option value="' + v + '">' + hMigSiText(v) + '</option>'; }).join('');
     sel.dataset.key = key;
   }
   sel.value = String(prev.si);
-  document.getElementById('hMigPrevSiWrap').style.display = list.length > 1 ? 'block' : 'none';
-  document.getElementById('hMigPrevSiLbl').textContent = 'Existing ' + prev.name + ' Sum Insured';
-  const c = hMigCompareData(hState), h = hMigHeads(c);
-  document.getElementById('hMigCmpHead').textContent = 'Comparing ' + h.prev + ', ' + h.prevSi + ' with ' + h.osss + ', ' + h.osssSi + '.';
-  const box = document.getElementById('hMigCmpTable');
+  el('PrevSiWrap').style.display = list.length > 1 ? 'block' : 'none';
+  el('PrevSiLbl').textContent = 'Existing ' + prev.name + ' Sum Insured';
+  const c = hMigCompareData(st), h = hMigHeads(c);
+  el('CmpHead').textContent = 'Comparing ' + h.prev + ', ' + h.prevSi + ' with ' + h.osss + ', ' + h.osssSi + '.';
+  const box = el('CmpTable');
   if(box.style.display !== 'none') box.innerHTML = hMigTableHtml(c);
 }
 /* comparison page(s) for the quote PDF */
@@ -21262,7 +21472,8 @@ function generateHealthPDF(r, hStateSnap){
    Draws onto the jsPDF document OICPDF.render() already returned, so nothing
    in the shared PDF engine or in any other module is touched.
    ══════════════════════════════════════════════════════════════════════════ */
-function drawYECBenefitPages(doc, selectedPlan, si, isFamily){
+function drawYECBenefitPages(doc, selectedPlan, si, isFamily, collect){
+  /* v218: `collect` records every row() as { sec, label, value } instead of drawing, as in drawOSSSBenefitPages */
   var W = doc.internal.pageSize.getWidth();
   var H = doc.internal.pageSize.getHeight();
   var M = 26, CW = W - 2*M;
@@ -21325,6 +21536,7 @@ function drawYECBenefitPages(doc, selectedPlan, si, isFamily){
   }
 
   function section(title){
+    if(collect) collect.sec = title;
     space(46);
     setFill(BLUELT); doc.rect(M, y, CW, 16, 'F');
     setFill(NAVY);   doc.rect(M, y, 3.2, 16, 'F');
@@ -21339,6 +21551,7 @@ function drawYECBenefitPages(doc, selectedPlan, si, isFamily){
   function row(label, cells, opts){
     opts = opts || {};
     var raw = (cells && cells[selIdx] != null) ? String(cells[selIdx]) : '\u2014';
+    if(collect){ collect.push({ sec: collect.sec || '', label: String(label), value: raw }); return; }
     var absent = /^(Not available|Not applicable|Not covered)/i.test(raw);
 
     var lparts = String(label).split('\n');
@@ -21899,6 +22112,14 @@ function generateYecPDF(r, yStateSnap){
     totalValue: R(r.grandTotal),
     filename: 'Oriental_YEC_' + plan + '_' + String(siLabel).replace(/[^A-Za-z0-9]/g,'') + '_' + quoteId + '.pdf'
   });
+
+  /* v218: the previous policy is Bank Saathi - benefit by benefit against the plan quoted */
+  try{
+    if(yState.bankSaathi && yState.migCompare !== false){
+      const cmp = hMigCompareData(Object.assign(hMigYecState(), { plan: plan, si: si, basis: basis, family: mr.length > 1 }));
+      if(cmp && cmp.rows.length) OICI18N.pages(__out.doc, function(d){ drawHMigComparePages(d, cmp); });
+    }
+  }catch(e){ console.error('migration comparison page skipped:', e); }
 
   /* Append the colour benefit schedule so every YEC quote goes out with the
      quoted plan's full cover behind it, SI-banded limits already resolved. */
@@ -29990,6 +30211,16 @@ window.FIRE_VERIFIED = [
       const a = f('hff_above',600000,'Elite',1000000), p = f('hff_1l',100000,'Premium',500000), o = f('individual_mc',2500000,'Royal',2500000);
       const cell = (c, m) => c.rows.find(r => r.label.indexOf(m) === 0).prev;
       return [a.rows.length, p.rows.length, cell(a,'Road ambulance').split('\n')[1], cell(a,'Maternity'), (cell(o,'Air ambulance').match(/Rs\.[\d,]+/) || [''])[0], String(f('none',500000,'Elite',1000000))].join('/'); } },
+  { label:'v218 Bank Saathi comparison: no row of the quoted schedule missing (Sampoorna Premium 52, Elite 42, Youth Eco Care 45), Plan B Rs.15 L room Rs.12,500, Plan A Rs.3 L AYUSH Rs.75,000, maternity only from Rs.10 L, no migration discount, PED buyback not offered on migration, Elite second opinion Rs.10,000 floater / Rs.5,000 individual', expect:'52/42/45/Rs.12,500 per day/Rs.75,000/Not available/Rs.25,000/0/Not available/Rs.10,000/Rs.5,000',
+    check:()=>{ const keep = JSON.parse(JSON.stringify(hState)); try{
+      const f = (ps, pl, si, x) => hMigCompareData(Object.assign({}, hState, { basis:'floater', migration:'bank_saathi', migPrevSi:ps, plan:pl, si:si }, x || {}));
+      const cell = (c, m, k) => c.rows.find(r => r.label.indexOf(m) === 0)[k || 'prev'].split('\n')[0], rs = t => (t.match(/Rs\.[\d,]+/) || [''])[0];
+      const p = f(300000,'Premium',500000), e = f(1500000,'Elite',1500000), y = f(800000,'Premium',1000000,{ product:'YEC', family:true });
+      hState.migration = 'bank_saathi';
+      return [p.rows.length, e.rows.length, y.rows.length, cell(e,'Room, Boarding'), rs(cell(p,'AYUSH')), cell(y,'Maternity'), rs(cell(f(1000000,'Elite',1000000),'Maternity')),
+              hCalculate().migDisc || 0, cell(e,'PED buyback','osss'),
+              rs(cell(e,'Medical second','osss')), rs(cell(f(1500000,'Elite',1500000,{ basis:'individual' }),'Medical second','osss'))].join('/');
+    } finally { Object.assign(hState, keep); } } },
   { label:'OSSS PED buyback by plan (branch note 10-Sep-2026): Premium 3y>2y 20 / 3y>1y 30 / 3y>nil 50; Elite 2y>1y 20 / 2y>nil 30; Royal 2y>1y 20 / 2y>nil 30 / 1y>nil 30', expect:'20/30/50|20/30|20/30/30',
     check:()=>['Premium','Elite','Royal'].map(p=>hPedOpts(p).map(o=>Math.round(o.pct*100)).join('/')).join('|') },
   { label:'Two-wheeler pillion PA (unnamed) offered up to Rs.2 lakh: 1 pillion at 2 lakh = Rs.140 (0.70 per mille)', expect:'200000/140',
@@ -30500,7 +30731,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v217 · Customer Option Form only when ticked</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v218 · Bank Saathi benefit comparison</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
