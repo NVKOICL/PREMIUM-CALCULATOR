@@ -2228,10 +2228,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
         <div class="field-row" style="margin-bottom:6px">
           <div class="field" style="margin-bottom:0">
             <label class="lbl">Sum Insured / person</label>
-            <div class="chip-row" id="paUnSiChips">
-              <button class="chip active" type="button" data-value="100000">Rs. 1 Lakh</button>
-              <button class="chip" type="button" data-value="200000">Rs. 2 Lakh</button>
-            </div>
+            <select id="paUnSI" aria-label="Sum insured per person"></select>
           </div>
           <div class="field" style="margin-bottom:0">
             <label class="lbl" id="paUnPaxLbl">Passengers</label>
@@ -10253,10 +10250,13 @@ const RATES = {
     llNFPPPerEmp: { commercial:75, pccv:75, misc:75 }, // GCCV/PCCV/Misc: Rs. 75 per Non-Fare-Paying-Person
     paUnnamedPerLakh: 50,
     /* v216, Section II of the four-layer structure (15-12-2026), per person a year. Private car: Rs.50, confirmed by INLIAS R/432702/31/2027/3087 (50 x 7 = 350).
-       Two-wheeler: Oriental has published no rate, so it is typed from INLIAS on each quote; another insurer's figure is never used. */
-    sec2PerPerson: { privateCar:50, twoWheeler:null },
-    paUnnamedMaxSI:   { privateCar:200000, commercial:200000, pccv:200000, twoWheeler:200000, twoWheelerHire:200000, misc:200000 },   /* 2W pillion up to Rs.2 lakh (INLIAS offers it) */
-    // Per-SI rates (decimal of SI). 2W pillion = Rs. 0.70 per mille (Rs. 70 per Rs. 1L) per Excel sheet (P5 = 0.7×SI/1000).
+       v220: Head Office FSD V1.1 for INLIAS (08-12-2026) gives both classes: Rs.50 per seat a year including the driver, and one rate for the whole long term. */
+    sec2PerPerson: { privateCar:50, twoWheeler:50 },
+    sec2LongTerm:  { privateCar:{ 3:144 }, twoWheeler:{ 5:226 } },          /* per seat for the term (the 4 and 6 year rates are for a product not launched yet) */
+    paUnLongTerm:  { privateCar:{ 3:0.00035 }, twoWheeler:{ 5:0.0009 } },   /* Rs.35 / Rs.90 per lakh per seat for the term */
+    paUnnamedMinSI:   { privateCar:200000, twoWheeler:200000 },             /* v220: Section III(ii) runs from Rs.2 lakh to Rs.15 lakh; other classes start at Rs.1 lakh */
+    paUnnamedMaxSI:   { privateCar:1500000, commercial:200000, pccv:200000, twoWheeler:1500000, twoWheelerHire:200000, misc:200000 },
+    // Per-SI rates (decimal of SI). 2W for hire = Rs. 0.70 per mille (Rs. 70 per Rs. 1L) per Excel sheet (P5 = 0.7×SI/1000).
     // PA for Un-named Persons — the tariff prints these as "%o" (per MILLE, i.e.
     // per Rs.1,000 of SI), NOT per cent: 2-Wheeler 0.70%o, Private Car 0.50%o,
     // GCV / PCCV / Misc 0.60%o.  pccv was coded 0.006 = 0.60 PER CENT, ten times
@@ -10264,7 +10264,7 @@ const RATES = {
     // Rs.50-per-lakh default (0.50%o) instead of 0.60%o.
     paUnnamedRate:    { privateCar:0.00012,   /* v219: occupants' PA, Section III(ii): INLIAS R/432702/31/2027/3087 charges Rs.12 per lakh (7 x Rs.2 lakh = 168); was 0.50 per mille */
                         commercial:0.0006, pccv:0.0006,
-                        twoWheeler:0.0007, twoWheelerHire:0.0007, misc:0.0006 },
+                        twoWheeler:0.0002,   /* v220: Rs.20 per lakh per seat, FSD V1.1; was 0.70 per mille */ twoWheelerHire:0.0007, misc:0.0006 },
     // ── TPPD restriction to statutory Rs. 6,000 — premium CREDIT on TP (Excel sheets) ──
     //   2W: −Rs. 50 (1yr) / −Rs. 350 (5yr bundled) · Pvt Car: −Rs. 100 (1yr) / −Rs. 300 (3yr bundled)
     //   GCCV: −Rs. 200 (when TPPD limited instead of Rs. 7.5L)
@@ -11157,7 +11157,7 @@ setupSingleSelectChips('ncbPrevChips', v=>{ ncbInput.prev = parseInt(v, 10); ncb
 setupSingleSelectChips('ncbClaimChips', v=>{ ncbInput.claim = v === 'yes'; ncbChanged(); scheduleAutoCalc(); });
 ncbSync();
 
-setupSingleSelectChips('paUnSiChips', v=>{ state.paUnSI = parseInt(v,10); updatePaUnPreview(); });
+$('paUnSI').addEventListener('change', e=>{ state.paUnSI = parseInt(e.target.value,10); updatePaUnPreview(); scheduleAutoCalc(); });
 setupSingleSelectChips('fuelChips', v=>{ state.fuel = v; updateFuelHint(); renderAddons(); scheduleAutoCalc(); });
 setupSingleSelectChips('nilDepDiscChips', v=>{
   _nilDepManual = true;
@@ -11196,7 +11196,7 @@ setupSingleSelectChips('nilDepDiscChips', v=>{
 
 // ── TP / Liability Cover Term selectors (separate term per cover) ──
 setupSingleSelectChips('cpaTermChips',  v=>{ state.cpaTerm  = v; scheduleAutoCalc(); });
-setupSingleSelectChips('paUnTermChips', v=>{ state.paUnTerm = v; scheduleAutoCalc(); });
+setupSingleSelectChips('paUnTermChips', v=>{ state.paUnTerm = v; updatePaUnPreview(); scheduleAutoCalc(); });
 setupSingleSelectChips('llTermChips',   v=>{ state.llTerm   = v; scheduleAutoCalc(); });
 function syncTpTermRow(){
   const row = $('tpTermRow');
@@ -12852,7 +12852,7 @@ document.querySelectorAll('.vehicle-tab').forEach(btn=>{
     updatePassengerField();
     updateAll();
     autoBundleForNewVehicle();
-    updatePaUnSiChips();
+    updatePaUnSiList();
     scheduleAutoCalc();
   });
 });
@@ -12876,7 +12876,7 @@ document.querySelectorAll('input[name="twUse"]').forEach(r=>{
     updatePassengerField();
     updateAll();
     autoBundleForNewVehicle();
-    updatePaUnSiChips();
+    updatePaUnSiList();
     scheduleAutoCalc();
   });
 });
@@ -13014,8 +13014,8 @@ function updateTyreHint(){
 /* v216: four-layer structure w.e.f. 15-12-2026 - private cars and private two-wheelers only.
    Section I third party, II legal liability to occupants / pillion, III(i) owner PA, III(ii) occupants' PA, IV own damage. */
 function fourLayer(vt){ return vt === 'privateCar' || vt === 'twoWheeler'; }
-/* v219: persons charged when nothing is typed: every seat of a private car, as INLIAS charges both occupant covers; one pillion on a two-wheeler */
-function occDefault(){ return state.vehicleType === 'privateCar' ? Math.max(seatCapacity(), 1) : 1; }
+/* persons charged when nothing is typed: every seat including the driver, as INLIAS charges both occupant covers (v219 private car, v220 two-wheeler) */
+function occDefault(){ return fourLayer(state.vehicleType) ? Math.max(seatCapacity(), 1) : 1; }
 function occCountNow(){ const n = parseInt(($('occCount') || {}).value, 10) || 0; return n > 0 ? Math.min(n, Math.max(seatCapacity(), 1)) : occDefault(); }
 /* the occupants' PA count follows the seating capacity until the agent changes it */
 let _paUnAuto = 1;
@@ -13024,7 +13024,9 @@ function syncPaUnPax(){
   if(parseInt(px.value, 10) === _paUnAuto){ px.value = String(occDefault()); updatePaUnPreview(); }
   _paUnAuto = occDefault();
 }
-function occRateNow(){ const v = ($('occRate') || {}).value; const n = parseFloat(v); return (v !== '' && n >= 0) ? n : (RATES.optional.sec2PerPerson[state.vehicleType] || 0); }
+/* a typed rate is per person a year; null = the published rate for the term */
+function occRateNow(){ const v = ($('occRate') || {}).value; const n = parseFloat(v); return (v !== '' && n >= 0) ? n : null; }
+function sec2Rate(vt, years){ return (RATES.optional.sec2LongTerm[vt] || {})[years] || (RATES.optional.sec2PerPerson[vt] || 0) * years; }
 /* v216: Owner PA is mandatory, so it comes on by itself on every class and preset. It can be switched off only with one of the
    two reasons the policy wording allows; the reason belongs to that quote and is cleared on a change of class. */
 function cpaAuto(){
@@ -13047,8 +13049,8 @@ function syncFourLayerRows(){
   if(ow){
     if(ow.dataset.vt !== vt){
       ow.dataset.vt = vt; $('occCount').value = ''; $('occRate').value = '';
-      if(tw && state.switches.paUn) $('paUnPax').value = '1';   /* the count belonged to the previous class */
-      /* the two-wheeler never charged this switch before v216: one left on from another class must not ask for a rate nobody wanted */
+      if(tw && state.switches.paUn) $('paUnPax').value = String(occDefault());   /* the count belonged to the previous class */
+      /* the two-wheeler never charged this switch before v216: one left on from another class must not add a cover nobody wanted */
       if(tw && state.switches.llDrv){
         state.switches.llDrv = false;
         const sw = document.querySelector('#llRow .switch[data-key="llDrv"]');
@@ -13056,19 +13058,19 @@ function syncFourLayerRows(){
       }
     }
     ow.style.display = on ? 'flex' : 'none';
-    if(on){ $('occCount').placeholder = String(occDefault()); $('occRate').placeholder = RATES.optional.sec2PerPerson[vt] ? String(RATES.optional.sec2PerPerson[vt]) : 'Rate'; }
+    if(on){ $('occCount').placeholder = String(occDefault()); $('occRate').placeholder = String(RATES.optional.sec2PerPerson[vt]); }
   }
   set('cpaRowTitle', on ? 'Section III(i) \u2014 PA Cover for Owner-Insured' : 'Compulsory PA to Owner-Driver');
   set('cpaRowHint', on ? 'Rs. 15 lakh, mandatory. Off only if the owner already has PA cover or the vehicle is owned by a company / firm' : 'Mandatory. Off only if the owner already has PA cover or the vehicle is owned by a company / firm');
   set('paUnRowTitle', on ? 'Section III(ii) \u2014 PA Cover for ' + who : 'PA for Un-named Persons');
-  set('paUnRowHint', on ? 'Optional. Rs. ' + Math.round(RATES.optional.paUnnamedRate[vt] * 100000) + ' per Rs. 1 lakh per person, up to Rs. 2 lakh' : 'Rs. 60 per Rs. 1 Lakh SI per person. Max Rs. 2 Lakh.');
+  set('paUnRowHint', on ? 'Optional. Rs. ' + Math.round(RATES.optional.paUnnamedRate[vt] * 100000) + ' per Rs. 1 lakh a year on every seat incl. driver, Rs. 2 lakh to Rs. 15 lakh per person' : 'Rs. 60 per Rs. 1 Lakh SI per person. Max Rs. 2 Lakh.');
   set('paUnPaxLbl', on ? 'Persons' : 'Passengers');
   set('paUnTermLbl', on ? 'PA for ' + who + ' (Section III ii)' : 'PA Unnamed');
   set('llTermLbl', on ? 'Legal Liability to ' + who + ' (Section II)' : 'LL Paid Driver');
   if($('optFormRow')) $('optFormRow').style.display = (on && !($('polOD') && $('polOD').checked)) ? 'flex' : 'none';
   if(on){
     set('llRowTitle', 'Section II \u2014 Legal Liability to ' + who);
-    set('llRowHint', 'Optional. Occupants and the insured\'s employees, up to the seating capacity incl. driver. Not covered here: the owner, parents / spouse / children, and any driver who is not the insured\'s employee. ' + (tw ? 'No Oriental rate is published: enter the rate per pillion from INLIAS' : 'Rs. 50 per person, charged on every seat unless you enter another number'));
+    set('llRowHint', 'Optional. Occupants and the insured\'s employees, up to the seating capacity incl. driver. Not covered here: the owner, parents / spouse / children, and any driver who is not the insured\'s employee. ' + 'Rs. ' + RATES.optional.sec2PerPerson[vt] + ' per person a year, charged on every seat unless you enter another number');
     /* both optional covers can be taken on a Liability Only policy as well */
     if(!($('polOD') && $('polOD').checked)) ['llRow', 'paUnRow'].forEach(id => { const e = $(id); if(e) e.classList.add('visible'); });
   }
@@ -13243,28 +13245,27 @@ function updateImt23Row(){
   updateGCVSurchargeVisibility();
 }
 
-function updatePaUnSiChips(){
-  const maxSI = RATES.optional.paUnnamedMaxSI[state.vehicleType];
-  const chips = $('paUnSiChips').querySelectorAll('.chip');
-  chips.forEach(c=>{
-    const v = parseInt(c.dataset.value,10);
-    c.disabled = v > maxSI;
-    if(c.disabled && c.classList.contains('active')){
-      c.classList.remove('active');
-      const first = Array.from(chips).find(x=>!x.disabled);
-      if(first){ first.classList.add('active'); state.paUnSI = parseInt(first.dataset.value,10); }
-    }
-  });
-  if(state.paUnSI > maxSI){ state.paUnSI = maxSI; }
+/* sum insured per person for PA to occupants / un-named persons, kept inside the range of the class */
+function paUnSiFit(vt, si){ const o = RATES.optional; return Math.min(Math.max(si || 0, o.paUnnamedMinSI[vt] || 100000), o.paUnnamedMaxSI[vt] || 200000); }
+function updatePaUnSiList(){
+  const el = $('paUnSI'), vt = state.vehicleType, lo = paUnSiFit(vt, 0), hi = paUnSiFit(vt, Infinity);
+  if(el.dataset.vt !== vt){
+    el.dataset.vt = vt;
+    el.innerHTML = Array.from({ length:(hi - lo) / 100000 + 1 }, (_, i) => lo + i * 100000).map(v => `<option value="${v}">Rs. ${v/100000} Lakh</option>`).join('');
+    state.paUnSI = lo;   /* a new class starts from its lowest sum insured, never from the previous vehicle's */
+  }
+  state.paUnSI = paUnSiFit(vt, state.paUnSI);
+  el.value = String(state.paUnSI);
   updatePaUnPreview();
 }
 
 function updatePaUnPreview(){
   const pax = parseInt($('paUnPax').value,10) || 0;
-  const prem = getPaUnnamedPremium(state.vehicleType, pax, state.paUnSI);
-  const perSiRate = RATES.optional.paUnnamedRate && RATES.optional.paUnnamedRate[state.vehicleType];
+  const yrs = parseInt(state.paUnTerm, 10) || 1;
+  const prem = getPaUnnamedPremium(state.vehicleType, pax, state.paUnSI, yrs);
+  const perSiRate = paUnRateFor(state.vehicleType, yrs);
   const rateText = state.vehicleType === 'pccv' ? '0.60% of SI'
-                 : perSiRate ? `Rs. ${Math.round(perSiRate*100000)} per Rs. 1 lakh`
+                 : perSiRate ? `Rs. ${Math.round(perSiRate*100000)} per Rs. 1 lakh${yrs > 1 ? ' for ' + yrs + ' years' : ''}`
                  : `Rs. ${RATES.optional.paUnnamedPerLakh} per Rs. 1L`;
   $('paUnPreview').innerHTML = `<strong>Premium: Rs. ${prem}</strong> · ${pax} pax × ${rateText}`;
 }
@@ -13484,11 +13485,11 @@ function applyMotorPreset(key){
     const want = (k === 'llDrv' && state.vehicleType === 'twoWheeler') ? false : p.sw[k];   /* pillion liability stays the customer's own choice */
     if(!!state.switches[k] !== want) sw.click();
   });
-  /* seats: unnamed PA on every seat other than the driver (private car: every seat, v219); passenger count for passenger carriers.
+  /* seats: unnamed PA on every seat other than the driver (private car and two-wheeler: every seat, v219 / v220); passenger count for passenger carriers.
      The passenger count decides IMT-23 eligibility and, through it, Nil Depreciation, so a figure
      the agent has already entered is never overwritten - the preset only fills a box still sitting
      at its default of 1 or left empty. */
-  const seats = seatCapacity(), others = Math.max(1, seats - 1), paPersons = state.vehicleType === 'privateCar' ? seats : others;   /* v219: every seat on a private car */
+  const seats = seatCapacity(), others = Math.max(1, seats - 1), paPersons = fourLayer(state.vehicleType) ? seats : others;
   if(state.vehicleType === 'pccv' || state.vehicleType === 'twoWheelerHire'){
     const pc = $('paxCount');
     const typed = pc ? (parseInt(pc.value, 10) || 0) : 0;
@@ -14151,10 +14152,13 @@ window.motorRatesProbe = {
                                   return e ? e.rate : null; }
 };
 window.paUnnamedMaxSIFor = paUnnamedMaxSIFor;
-function getPaUnnamedPremium(vehicleType, pax, si){
-  const rate = RATES.optional.paUnnamedRate && RATES.optional.paUnnamedRate[vehicleType];
-  if(rate) return Math.round(pax * si * rate);
-  return Math.round(pax * (si/100000) * RATES.optional.paUnnamedPerLakh);
+/* rate for the whole term: the published long-term rate where there is one, else the yearly rate x years */
+function paUnRateFor(vehicleType, years){
+  const y = years || 1, o = RATES.optional;
+  return (o.paUnLongTerm[vehicleType] || {})[y] || (o.paUnnamedRate[vehicleType] || o.paUnnamedPerLakh / 100000) * y;
+}
+function getPaUnnamedPremium(vehicleType, pax, si, years){
+  return Math.round(pax * si * paUnRateFor(vehicleType, years));
 }
 function updatePassengerField(){
   const show = state.vehicleType === 'twoWheelerHire' || state.vehicleType === 'pccv';
@@ -14324,8 +14328,6 @@ function calculate(silent=false){
   }
   if(data.policyType !== 'thirdParty' && (!data.idv || data.idv <= 0)){ markError('idv','Enter IDV'); ok=false; }
   if((data.vehicleType === 'twoWheelerHire' || data.vehicleType === 'pccv') && data.paxCount <= 0){ markError('paxCount','Enter passenger count'); ok=false; }
-  /* v216: no Oriental rate exists for pillion liability, so a quote is not given until it is typed */
-  if(data.vehicleType === 'twoWheeler' && data.switches.llDrv && data.policyType !== 'odOnly' && !(data.occRate > 0)){ markError('occRate','Enter the rate per pillion from INLIAS'); ok=false; }
   if(!data.switches.cpa && data.policyType !== 'odOnly' && !isTrailerSlab(data.vehicleType, data.slab) && !data.cpaWhy){ markError('cpaWhy','Owner PA is mandatory: select the reason or switch it on'); ok=false; }
   if(!ok){ if(!silent){ toast('Please fill required fields'); motorShowFirstError(); } return; }
   if(_motorValidateOnly) return true;   /* v206 (B6): required-field pass only */
@@ -15195,13 +15197,10 @@ function calculate(silent=false){
   // are excluded. Reported from the field 15-09-2026: the cover could not be added to a GCCV.
   const paUnVehAllowed = paUnOffered(data.vehicleType) && !isTrailer;
   if(paUnVehAllowed && data.switches.paUn && hasTP && data.paUnPax > 0 && data.paUnSI > 0){
-    const maxSI = RATES.optional.paUnnamedMaxSI[data.vehicleType];
-    const si = Math.min(data.paUnSI, maxSI);
-    const amt1yr = getPaUnnamedPremium(data.vehicleType, data.paUnPax, si);
-    const amt = amt1yr * paUnYears;
+    const si = paUnSiFit(data.vehicleType, data.paUnSI);
+    const amt = getPaUnnamedPremium(data.vehicleType, data.paUnPax, si, paUnYears);
     if(amt > 0){
-      const paRate = RATES.optional.paUnnamedRate && RATES.optional.paUnnamedRate[data.vehicleType];
-      const paPerLakh = paRate ? Math.round(paRate * 100000) : RATES.optional.paUnnamedPerLakh;
+      const paPerLakh = Math.round(paUnRateFor(data.vehicleType, paUnYears) * 100000);
       const paLabel = `${!fourLayer(data.vehicleType) ? 'PA Un-named' : 'PA to ' + (data.vehicleType === 'twoWheeler' ? 'Pillion' : 'Occupants') + ', Section III(ii)'} (${data.paUnPax} pax × Rs. ${si/100000}L × Rs. ${paPerLakh}${_yrLabel(paUnYears)})`;
       extras.items.push({ name:paLabel, sec:'IIIii', persons:data.paUnPax, si:si, amount:amt, termYears:paUnYears });
       extras.total += amt;
@@ -15209,8 +15208,8 @@ function calculate(silent=false){
   }
   if(data.switches.llDrv && hasTP && fourLayer(data.vehicleType)){
     const n2 = Math.max(parseInt(data.occCount, 10) || 1, 1);
-    const r2 = data.occRate != null ? data.occRate : RATES.optional.sec2PerPerson[data.vehicleType];
-    const amt2 = Math.round(n2 * r2 * llYears);
+    const r2 = data.occRate != null ? data.occRate * llYears : sec2Rate(data.vehicleType, llYears);   /* for the term */
+    const amt2 = Math.round(n2 * r2);
     extras.items.push({ name:`Legal Liability to ${data.vehicleType === 'twoWheeler' ? 'Pillion' : 'Occupants'}, Section II (${n2} × Rs. ${r2}${_yrLabel(llYears)})`, sec:'II', persons:n2, amount:amt2, termYears:llYears });
     extras.total += amt2;
   } else if(data.switches.llDrv && hasTP && !isTrailer){
@@ -17444,8 +17443,7 @@ $('resetBtn').addEventListener('click', ()=>{
   state.fuel = 'petrol';
   updateFuelHint();
 
-  $('paUnSiChips').querySelectorAll('.chip').forEach(c=>c.classList.toggle('active', c.dataset.value==='100000'));
-  state.paUnSI = 100000;
+  state.paUnSI = 0; updatePaUnSiList();   /* back to the lowest sum insured of the class */
   if($('occCount')) $('occCount').value = ''; if($('occRate')) $('occRate').value = '';
   if($('optForm')) $('optForm').checked = false;   /* v217: the option form is added only when asked for */
 
@@ -17640,9 +17638,8 @@ function loadDraft(){
 
     // PA Un SI
     if(d.paUnSI){
-      state.paUnSI = d.paUnSI;
-      document.querySelectorAll('#paUnSiChips .chip').forEach(x=>x.classList.toggle('active', parseInt(x.dataset.value,10)===d.paUnSI));
-      updatePaUnPreview();
+      updatePaUnSiList(); state.paUnSI = d.paUnSI;   /* the list of the class first, then the figure */
+      updatePaUnSiList();
     }
     // Switches
     if(d.occCount && $('occCount')) $('occCount').value = d.occCount;
@@ -17758,8 +17755,8 @@ function generateDualQuotes(fields) {
 
   // Seating capacity from RC for Unnamed PA — fallback to a sensible default per type
   const seatsFromRC = (fields && parseInt(fields.seatingCapacity, 10)) || 0;
-  const defaultSeats = vt === 'twoWheeler' ? 1 : (vt === 'privateCar' ? 5 : (vt === 'pccv' ? 6 : 1));
-  const paUnPaxAuto = seatsFromRC > 0 ? Math.max(1, seatsFromRC - (vt === 'privateCar' ? 0 : 1)) : defaultSeats;
+  const defaultSeats = vt === 'twoWheeler' ? 2 : (vt === 'privateCar' ? 5 : (vt === 'pccv' ? 6 : 1));
+  const paUnPaxAuto = seatsFromRC > 0 ? Math.max(1, seatsFromRC - (fourLayer(vt) ? 0 : 1)) : defaultSeats;
 
   // Shared params (LL Paid Driver always on; Owner PA always on)
   const baseParams = {
@@ -17771,7 +17768,7 @@ function generateDualQuotes(fields) {
     paxCount: parseInt($('paxCount').value, 10) || 0,
     cngKit: 0, elecAcc: 0, nonElecAcc: 0,
     ncbYears: 0, odDiscount: state.odDiscount || 0, nilDepDiscount: 0,
-    occCount: vt === 'privateCar' ? paUnPaxAuto : 1,   /* v219: every seat */
+    occCount: fourLayer(vt) ? paUnPaxAuto : 1,   /* v219: every seat */
     paUnPax: paUnPaxAuto, paUnSI: state.paUnSI || 100000,
     selectedAddons: [],
     switches: { cpa: true, paUn: false, llDrv: llDrvAuto, atd: false, imt23: imt23Auto, vintage: false, transfer: false }
@@ -17894,8 +17891,7 @@ function computeQuote(d) {
   // PA for Un-named Persons is not offered for PCCV and Commercial vehicles (same rule as calculate())
   const paUnVehAllowed = paUnOffered(d.vehicleType);
   if (paUnVehAllowed && d.switches.paUn && d.paUnPax > 0 && d.paUnSI > 0) {
-    const maxSI = RATES.optional.paUnnamedMaxSI[d.vehicleType];
-    const si = Math.min(d.paUnSI, maxSI);
+    const si = paUnSiFit(d.vehicleType, d.paUnSI);
     const amt = getPaUnnamedPremium(d.vehicleType, d.paUnPax, si);
     if (amt > 0) {
       extras.items.push({ name: fourLayer(d.vehicleType) ? `PA to ${d.vehicleType === 'twoWheeler' ? 'Pillion' : 'Occupants'}, Section III(ii) (${d.paUnPax} × Rs. ${si/100000}L)` : `PA Unnamed (${d.paUnPax} pax)`, sec:'IIIii', persons:d.paUnPax, si:si, amount: amt });
@@ -18134,7 +18130,7 @@ $('dqOpenForm').addEventListener('click', () => {
    INIT
    ================================================================ */
 updateAll();
-updatePaUnSiChips();
+updatePaUnSiList();
 updateAgeBadge();
 updatePaUnPreview();
 autoBundleForNewVehicle();   // brand-new (today) Private Car / Two-Wheeler → bundled 1+3 / 1+5
@@ -24535,13 +24531,13 @@ const VERIFIED_CASES = [
                 document.querySelectorAll('*').forEach(e => { for(const a of e.attributes) if(a.value.includes('\u20b9')) n++; });
                 const pre = [...new Set([...document.querySelectorAll('[data-prefix]')].map(e => e.dataset.prefix))].join(',');
                 return (m ? m[0] : txt.slice(0, 60)) + '|' + n + '|' + pre; } },
-  { label:'v216 four-layer structure (Head Office circular 14-12-2026): private car, 5 seats, Section II 5 x Rs.50 = 250, owner PA 320, occupants PA 5 x Rs.2 lakh x Rs.12 = 120 (v219, INLIAS), on a Liability Only policy too; two-wheeler pillion has no Oriental rate, so no quote until one is typed (100 here); a goods carrier keeps LL to paid driver Rs.50; the PDF prints Sections I to IV and their totals add up to the net premium; add-on pages call own damage Section IV', expect:'250/320/120|250/320/120|blocked|100/360/70|LL 50|4/4/0|true|damage under Section IV and Section II',
+  { label:'v216 four-layer structure (Head Office circular 14-12-2026): private car, 5 seats, Section II 5 x Rs.50 = 250, owner PA 320, occupants PA 5 x Rs.2 lakh x Rs.12 = 120 (v219, INLIAS), on a Liability Only policy too; two-wheeler (v220, Head Office FSD V1.1) 2 seats x Rs.50 = 100, a typed rate of 60 gives 120, PA 2 x Rs.2 lakh x Rs.20 = 80; a goods carrier keeps LL to paid driver Rs.50; the PDF prints Sections I to IV and their totals add up to the net premium; add-on pages call own damage Section IV', expect:'250/320/120|250/320/120|100/360/80|120/360/80|LL 50|4/4/0|true|damage under Section IV and Section II',
     check:()=>{ const run = (c, n, f) => { window._stRun(c); if(f) f(); window.calculate(true); const q = state.lastQuote, a = k => (q.extras.items.find(i => i.sec === k) || {}).amount; return n(q, a); };
                 const all = () => { state.switches.llDrv = true; state.switches.paUn = true; };
                 const car = pt => run(['privateCar','s2','B',2,600000,'petrol',pt,2,0,0,0,0], (q, a) => [a('II'), a('IIIi'), a('IIIii')].join('/'), () => { all(); $('paUnPax').value = '5'; state.paUnSI = 200000; });
                 const o = [car('comprehensive')]; const qc = state.lastQuote; o.push(car('thirdParty'));
-                const tw = rate => run(['twoWheeler','s2','B',2,60000,'petrol','comprehensive',2,0,0,0,0], (q, a) => [a('II'), a('IIIi'), a('IIIii')].join('/'), () => { all(); $('paUnPax').value = '1'; $('occRate').value = rate; state.lastQuote = { extras:{ items:[{ sec:'II', amount:'blocked' }] } }; });
-                o.push(tw('').split('/')[0], tw('100')); $('occRate').value = ''; clearErrors();
+                const tw = rate => run(['twoWheeler','s2','B',2,60000,'petrol','comprehensive',2,0,0,0,0], (q, a) => [a('II'), a('IIIi'), a('IIIii')].join('/'), () => { all(); $('paUnPax').value = '2'; $('occRate').value = rate; });
+                o.push(tw(''), tw('60')); $('occRate').value = ''; clearErrors();
                 o.push(run(['commercial','s1','B',2,600000,'diesel','comprehensive',2,0,0,0,1], q => 'LL ' + (q.extras.items.find(i => /^LL to Paid Driver/.test(i.name)) || {}).amount, () => { state.switches.llDrv = true; }));
                 $('paUnPax').value = '1';
                 const txt = generatePDF(qc).doc.output(), has = t => txt.includes(t);
@@ -24576,13 +24572,21 @@ const VERIFIED_CASES = [
                   return a.join('/') + '|' + sumOk + '|' + (yEnd < 820 && D.getNumberOfPages() === p0 + 1) + '|' + $('optForm').defaultChecked; } finally { $('optForm').checked = keep; } } },
   { label:'Bundled Private Car, Engine Protect discount (INLIAS R/432702/31/2027/2054, 27-09-2026): new Honda Amaze 1001-1500cc, Zone B, 3-year package, IDV 8,81,000, SIP 90%, Nil Dep less 40%: basic OD 28,113, SIP 25,302, Engine Protect 1,410 less 212 (CC 1500 or less and IDV Rs.10 lakh or less) = 1,198, Nil Dep 3,260 less 1,304 = 1,956, Return to Invoice 881 (0.10% of IDV under the revised RTI guidelines of 01-10-2026; the INLIAS sheet, issued before them, charged 2,643 at 0.30%), Consumables 881, TP 10,640, PA owner-driver 900, LL paid driver 150, total premium 19,417, total 22,913 (the discount used to be dropped for Bundled policies)', expect:'28113/25302/1410/1198/3260/1956/881/881/10640/19417/22913',
     check:()=>{ window._stRun(['privateCar','s2','B',0,881000,'petrol','comprehensive',0,0,0,0,0]);
-                state.policyTerm = '3yr'; state.cpaTerm = '3yr'; state.llTerm = '3yr'; state.switches.llDrv = true; $('occCount').value = '1';   /* that sheet is from before the four-layer structure: one paid driver */
+                state.policyTerm = '3yr'; state.cpaTerm = '3yr'; state.llTerm = '3yr'; state.switches.llDrv = true; $('occCount').value = '1'; $('occRate').value = '50';   /* that sheet is from before the four-layer structure: one paid driver at Rs.50 a year */
                 $('regDate').value = '2026-09-15'; $('incDate').value = '2026-09-15';
                 document.querySelectorAll('#addonsGrid input').forEach(i => i.checked = ['engineProtect','nilDep','rti','consumables'].includes(i.dataset.addon));
                 _sipManualOverride = true; state.odDiscount = 90; state.nilDepDiscount = 40; window.calculate(true);
                 const q = state.lastQuote, it = k => (q.addons.items || []).find(a => a.key === k) || {};
                 const ep = it('engineProtect'), nd = it('nilDep');
-                return [q.odBase, q.odDiscountAmt, ep.grossAmount, ep.amount, nd.grossAmount, nd.amount, it('rti').amount, it('consumables').amount, q.tpBase, q.subtotal, q.total].join('/'); } },
+                $('occRate').value = ''; return [q.odBase, q.odDiscountAmt, ep.grossAmount, ep.amount, nd.grossAmount, nd.amount, it('rti').amount, it('consumables').amount, q.tpBase, q.subtotal, q.total].join('/'); } },
+  { label:'v220 long-term occupant covers (Head Office FSD V1.1, 08-12-2026): bundled private car 5 seats, 3-year term: liability 5 x 144 = 720, PA 5 x Rs.2 lakh x Rs.35 = 350; bundled two-wheeler 2 seats, 5-year term: liability 2 x 226 = 452, PA 2 x Rs.2 lakh x Rs.90 = 360; left at one year 250 / 120 and 100 / 80; PA sum insured Rs.15 lakh: car 5 x 15 x 12 = 900, two-wheeler 2 x 15 x 20 = 600; Rs.1 lakh is read as Rs.2 lakh', expect:'720/350|452/360|250/120|100/80|900|600|120',
+    check:()=>{ const si = state.paUnSI, px = $('paUnPax').value, run = (car, term, cover, s) => {
+                  window._stRun([car ? 'privateCar' : 'twoWheeler', 's2', 'B', 0, car ? 600000 : 90000, 'petrol', 'comprehensive', 0, 0, 0, 0, 0]);
+                  $('regDate').value = '2026-12-15'; $('incDate').value = '2026-12-15'; state.policyTerm = term; state.paUnTerm = state.llTerm = cover;
+                  state.switches.llDrv = state.switches.paUn = true; $('paUnPax').value = car ? '5' : '2'; state.paUnSI = s || 200000; window.calculate(true);
+                  const a = k => (state.lastQuote.extras.items.find(i => i.sec === k) || {}).amount; return a('II') + '/' + a('IIIii'); };
+                try{ return [run(1, '3yr', '3yr'), run(0, '5yr', '5yr'), run(1, '3yr', '1yr'), run(0, '5yr', '1yr'), run(1, '1yr', '1yr', 1500000).split('/')[1], run(0, '1yr', '1yr', 1500000).split('/')[1], run(1, '1yr', '1yr', 100000).split('/')[1]].join('|'); }
+                finally { state.paUnSI = si; $('paUnPax').value = px; state.paUnTerm = state.llTerm = '1yr'; state.switches.llDrv = state.switches.paUn = false; } } },
   { label:'Return to Invoice on a Private Car (revised RTI guidelines, 01-10-2026): 0.10% of IDV up to 1 year, 0.14% to 2, 0.20% to 3, 0.28% to 4, 0.39% to 5, nil beyond; Bundled 1+3 0.10%; the card stays open to 5 years on a car and 3 elsewhere; a two-wheeler keeps 0.30/0.60/nil; end to end a 4-year-4-month car on Standalone OD with IDV 5,00,000 pays 1,950, a 1-year-8-month car on a Package pays 700, and a car past 5 years is not charged', expect:'0.1/0.14/0.2/0.28/0.39/null|0.1/0.1|5/3/3|0.3/0.6/null|1950/700/none',
     check:()=>{ const p = window.motorRatesProbe, f = r => r === null ? 'null' : String(r);
                 const run = (pt, reg) => { window._stRun(['privateCar','s2','B',1,500000,'petrol',pt,0,0,0,0,0]);
@@ -24727,9 +24731,9 @@ const VERIFIED_CASES = [
   { label:'PA Un-named per mille — GCV/PCCV/Misc 0.60%o on SI 2L = Rs.120',
     check:()=>[getPaUnnamedPremium('commercial',1,200000),getPaUnnamedPremium('pccv',1,200000),
                getPaUnnamedPremium('misc',1,200000)].join('/'), expect:'120/120/120' },
-  { label:'PA Un-named per mille — Pvt Car Rs.12 per lakh, v219 (Rs.24) / 2W 0.70%o (Rs.70)',
-    check:()=>getPaUnnamedPremium('privateCar',1,200000)+'/'+getPaUnnamedPremium('twoWheeler',1,100000),
-    expect:'24/70' },
+  { label:'PA Un-named — Pvt Car Rs.12 per lakh, v219 (Rs.24) / 2W Rs.20 per lakh, v220 (Rs.20) / 2W for hire 0.70%o (Rs.70)',
+    check:()=>getPaUnnamedPremium('privateCar',1,200000)+'/'+getPaUnnamedPremium('twoWheeler',1,100000)+'/'+getPaUnnamedPremium('twoWheelerHire',1,100000),
+    expect:'24/20/70' },
   { label:'2W-for-Hire LL to Paid Driver = Rs.50 (CPA is the Rs.360 figure)',
     check:()=>RATES.optional.llPaidDriver.twoWheelerHire+'/'+RATES.compulsoryPA.twoWheelerHire['1yr'],
     expect:'50/360' },
@@ -25056,7 +25060,7 @@ function runSelfTest(listsRead){
       idv:$('idv').value, slabHTML:$('ccSlab').innerHTML, slab:$('ccSlab').value,
       vt:state.vehicleType, zone:state.zone, fuel:state.fuel, ncb:state.ncbYears,
       disc:state.odDiscount, pax:$('paxCount')?$('paxCount').value:'',
-      seatCap:$('seatCap')?$('seatCap').value:'', occCount:$('occCount')?$('occCount').value:'', occRate:$('occRate')?$('occRate').value:'', cpaWhy:$('cpaWhy')?$('cpaWhy').value:'',
+      seatCap:$('seatCap')?$('seatCap').value:'', occCount:$('occCount')?$('occCount').value:'', occRate:$('occRate')?$('occRate').value:'', paUnPax:$('paUnPax').value, paUnSI:state.paUnSI, cpaWhy:$('cpaWhy')?$('cpaWhy').value:'',
       elec:$('elecAcc')?$('elecAcc').value:'', cng:$('cngKit')?$('cngKit').value:'',
       nonElec:$('nonElecAcc')?$('nonElecAcc').value:'', inv:$('invoiceValue')?$('invoiceValue').value:'',
       /* _stBaseline clears all of this for the test run; without it in the snapshot an agent
@@ -25107,6 +25111,7 @@ function runSelfTest(listsRead){
     if($('paxCount')) $('paxCount').value=snapshot.pax;
     if($('seatCap')) $('seatCap').value=snapshot.seatCap;
     if($('occCount')){ $('occCount').value=snapshot.occCount; $('occRate').value=snapshot.occRate; }
+    $('paUnPax').value=snapshot.paUnPax; state.paUnSI=snapshot.paUnSI; updatePaUnSiList();
     if($('elecAcc')) $('elecAcc').value=snapshot.elec;
     if($('nonElecAcc')) $('nonElecAcc').value=snapshot.nonElec;
     if($('invoiceValue')) $('invoiceValue').value=snapshot.inv;
@@ -30242,7 +30247,7 @@ window.FIRE_VERIFIED = [
     } finally { Object.assign(hState, keep); } } },
   { label:'OSSS PED buyback by plan (branch note 10-Sep-2026): Premium 3y>2y 20 / 3y>1y 30 / 3y>nil 50; Elite 2y>1y 20 / 2y>nil 30; Royal 2y>1y 20 / 2y>nil 30 / 1y>nil 30', expect:'20/30/50|20/30|20/30/30',
     check:()=>['Premium','Elite','Royal'].map(p=>hPedOpts(p).map(o=>Math.round(o.pct*100)).join('/')).join('|') },
-  { label:'Two-wheeler pillion PA (unnamed) offered up to Rs.2 lakh: 1 pillion at 2 lakh = Rs.140 (0.70 per mille)', expect:'200000/140',
+  { label:'Two-wheeler PA for rider and pillion offered up to Rs.15 lakh: one seat at 2 lakh = Rs.40 (Rs.20 per lakh, v220)', expect:'1500000/40',
     check:()=>paUnnamedMaxSIFor('twoWheeler') + '/' + getPaUnnamedPremium('twoWheeler', 1, 200000) },
   { label:'CR-8811 §5 Engineering: CPM annual 21%; project 27.5% (SI < 2,500 Cr) / 21.5% (SI >= 2,500 Cr); +5% for listed occupancies; §3.2 Employer\'s Liability 21.5%', expect:'21/27.5/21.5/32.5/26.5/27.5/21.5',
     check:()=>[CR8811_ENG.annual, engProjectCommPct(1e9,'Factory Sheds'), engProjectCommPct(3e10,'Factory Sheds'), engProjectCommPct(1e9,'Residential/Commercial \u2013 RCC framed'), engProjectCommPct(3e10,'Roads \u2013 In plain areas'), engProjectCommPct(1e9,'Roads \u2013 In hilly / ghat areas'), CR8811_WC].join('/') },
@@ -30257,7 +30262,7 @@ window.FIRE_VERIFIED = [
     check:()=>{ const cd = new OICIMG.CanvasDoc({ all:true, scale:0.5 }); cd.addPage(); cd.text('x', 10, 10); cd.addPage(); cd.text('y', 10, 10); return [document.querySelectorAll('select.pdf-lang').length >= 5, Object.keys(OICI18N.LANGS).join(','), cd.canvases.length].join('/'); } },
   { label:'GCCV discount bands: the circular reads 1-5 year and 6th year onwards, so a 5.1 year GCV of 3,501-7,500 kg with no NCB caps at 70% (its 6th year), while 4.5 years still takes 75% (50/70 until the 24-10-2026 revision, v197)', expect:'70/75',
     check:()=>{ const g = DISC_2026.gccv['3501-7500']; return [g.a6plus.nn, g.a15.nn].join('/'); } },
-  { label:'PA for un-named persons: private car Rs.12 per lakh (v219, INLIAS) and two-wheeler 0.70 per mille; not offered on GCCV, PCCV or Misc (GCCV stopped in v216)', expect:'24/140|true/true/true/false/false/false',
+  { label:'PA for un-named persons: private car Rs.12 per lakh (v219, INLIAS) and two-wheeler Rs.20 per lakh (v220); not offered on GCCV, PCCV or Misc (GCCV stopped in v216)', expect:'24/40|true/true/true/false/false/false',
     check:()=>['privateCar','twoWheeler'].map(v => getPaUnnamedPremium(v, 1, 200000)).join('/') + '|' + ['privateCar','twoWheeler','twoWheelerHire','pccv','commercial','misc'].map(paUnOffered).join('/') },
   { label:'Anti-theft discount is 2.5% of the own damage premium AFTER the OD discount, capped at Rs.500 (INLIAS sheet R/161998/31/2027/309: Rs.99.25 on a discounted basic OD of Rs.3,970)', expect:'99/500/87',
     check:()=>[antiTheftDiscountFor(17260, 77), antiTheftDiscountFor(100000, 0), antiTheftDiscountFor(3486, 0)].join('/') },
@@ -30750,7 +30755,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v219 · occupant covers as INLIAS</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v220 · occupant rates per HO FSD</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
