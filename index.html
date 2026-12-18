@@ -1920,7 +1920,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
     </div>
 
     <div class="field">
-      <label class="lbl" for="seatCap">Seating capacity <span style="font-weight:400;color:var(--mute);text-transform:none;letter-spacing:0">&mdash; including the driver; the quick quotes rate unnamed PA on the other seats and set the passenger count</span></label>
+      <label class="lbl" for="seatCap">Seating capacity <span style="font-weight:400;color:var(--mute);text-transform:none;letter-spacing:0">&mdash; including the driver; the quick quotes charge liability to occupants on every seat and set the passenger count</span></label>
       <input type="number" id="seatCap" class="qty-input" inputmode="numeric" min="1" max="100" value="5" style="max-width:150px" />
     </div>
     <div class="field">
@@ -13430,14 +13430,16 @@ function seatCapacity(){ const v = parseInt(($('seatCap')||{}).value, 10); retur
 function syncSeatDefault(){ const e = $('seatCap'); if(!e) return; if(e.dataset.vt !== state.vehicleType){ e.dataset.vt = state.vehicleType; e.value = SEAT_DEFAULTS[state.vehicleType] || 5; syncFourLayerRows(); /* v208: the class default lands a moment after the class change; the taxi discount band reads it */ if(!state.hasCalcedOnce && typeof scheduleAutoCalc === 'function') scheduleAutoCalc(); } }
 
 /* ── Quick quote presets: one tap sets policy type, PA switches and add-ons, then rates ── */
+/* v225 (18-Dec-2026): no quick quote takes PA to un-named persons / occupants; each carries Owner PA and legal liability
+   to occupants (pillion rider on a two-wheeler, paid driver on the other classes). The PA switch stays available by hand. */
 const MOTOR_PRESETS = [
-  { key:'tpOnly',    name:'TP only',                 desc:'Liability only \u00b7 Owner PA \u00b7 paid driver',          policy:'thirdParty',    sw:{ cpa:true,  paUn:false, llDrv:true }, addons:[], term:'1yr' },
-  { key:'tpPA',      name:'TP + PA',                 desc:'Liability \u00b7 Owner PA \u00b7 unnamed PA \u00b7 paid driver', policy:'thirdParty',    sw:{ cpa:true,  paUn:true,  llDrv:true }, addons:[], term:'1yr' },
-  { key:'pkgBasic',  name:'Package basic',           desc:'OD + TP \u00b7 Owner PA \u00b7 unnamed PA \u00b7 paid driver',   policy:'comprehensive', sw:{ cpa:true,  paUn:true,  llDrv:true }, addons:[] },
-  { key:'pkgNilDep', name:'Package + Nil Dep',       desc:'Basic package with Nil Depreciation',                            policy:'comprehensive', sw:{ cpa:true,  paUn:true,  llDrv:true }, addons:['nilDep'] },
-  { key:'pkgCore',   name:'Package + core add-ons',  desc:'Nil Dep \u00b7 Engine \u00b7 Consumables \u00b7 Key \u00b7 Towing', policy:'comprehensive', sw:{ cpa:true,  paUn:true,  llDrv:true }, addons:['nilDep','engineProtect','consumables','keyReplace','towing'] },
-  { key:'pkgPlus',   name:'Package plus',            desc:'Nil Dep \u00b7 Engine \u00b7 Tyre \u00b7 Return to Invoice \u00b7 Towing \u00b7 Battery (EV)', policy:'comprehensive', sw:{ cpa:true,  paUn:true,  llDrv:true }, addons:['nilDep','engineProtect','tyreProtect','rti','towing','batteryProtect'] },
-  { key:'pkgAll',    name:'Package + all add-ons',   desc:'Every add-on available for this vehicle',                        policy:'comprehensive', sw:{ cpa:true,  paUn:true,  llDrv:true }, addons:'all' }
+  { key:'tpOnly',    name:'TP only',                 desc:'Liability only \u00b7 Owner PA \u00b7 occupants liability',          policy:'thirdParty',    sw:{ cpa:true,  paUn:false, llDrv:true }, addons:[], term:'1yr' },
+  { key:'tpPA',      name:'TP + PA',                 desc:'Liability \u00b7 Owner PA \u00b7 occupants liability', policy:'thirdParty',    sw:{ cpa:true,  paUn:false, llDrv:true }, addons:[], term:'1yr' },
+  { key:'pkgBasic',  name:'Package basic',           desc:'OD + TP \u00b7 Owner PA \u00b7 occupants liability',   policy:'comprehensive', sw:{ cpa:true,  paUn:false, llDrv:true }, addons:[] },
+  { key:'pkgNilDep', name:'Package + Nil Dep',       desc:'Basic package with Nil Depreciation',                            policy:'comprehensive', sw:{ cpa:true,  paUn:false, llDrv:true }, addons:['nilDep'] },
+  { key:'pkgCore',   name:'Package + core add-ons',  desc:'Nil Dep \u00b7 Engine \u00b7 Consumables \u00b7 Key \u00b7 Towing', policy:'comprehensive', sw:{ cpa:true,  paUn:false, llDrv:true }, addons:['nilDep','engineProtect','consumables','keyReplace','towing'] },
+  { key:'pkgPlus',   name:'Package plus',            desc:'Nil Dep \u00b7 Engine \u00b7 Tyre \u00b7 Return to Invoice \u00b7 Towing \u00b7 Battery (EV)', policy:'comprehensive', sw:{ cpa:true,  paUn:false, llDrv:true }, addons:['nilDep','engineProtect','tyreProtect','rti','towing','batteryProtect'] },
+  { key:'pkgAll',    name:'Package + all add-ons',   desc:'Every add-on available for this vehicle',                        policy:'comprehensive', sw:{ cpa:true,  paUn:false, llDrv:true }, addons:'all' }
 ];
 /* which add-on keys a preset would actually tick for the vehicle class / fuel / age on screen */
 function presetAddonKeys(p){
@@ -13463,10 +13465,9 @@ function renderMotorPresets(){
   syncSeatDefault();
   const cls = ({ privateCar:'private car', twoWheeler:'two-wheeler', twoWheelerHire:'two-wheeler (hire)', pccv:'passenger carrier', commercial:'goods carrier', misc:'misc. vehicle' })[state.vehicleType] || state.vehicleType;
   host.innerHTML = MOTOR_PRESETS.map(p => {
-    /* PA to un-named passengers is not offered on passenger / goods carriers; LL to paid driver does not apply to private two-wheelers */
     const paOk = paUnOffered(state.vehicleType);
-    const llOk = state.vehicleType !== 'twoWheeler', l4 = fourLayer(state.vehicleType);
-    const tpBits = (p.sw.cpa ? ' \u00b7 Owner PA' : '') + (p.sw.paUn && paOk ? (l4 ? ' \u00b7 occupants PA' : ' \u00b7 unnamed PA') : '') + (p.sw.llDrv && llOk ? (l4 ? ' \u00b7 occupants liability' : ' \u00b7 paid driver') : '') + (!p.sw.cpa && !p.sw.paUn ? ' \u00b7 no PA' : '');
+    const llOk = true, l4 = fourLayer(state.vehicleType), llName = state.vehicleType === 'twoWheeler' ? ' \u00b7 pillion liability' : ' \u00b7 occupants liability';
+    const tpBits = (p.sw.cpa ? ' \u00b7 Owner PA' : '') + (p.sw.paUn && paOk ? (l4 ? ' \u00b7 occupants PA' : ' \u00b7 unnamed PA') : '') + (p.sw.llDrv && llOk ? (l4 ? llName : ' \u00b7 paid driver') : '') + (!p.sw.cpa && !p.sw.paUn ? ' \u00b7 no PA' : '');
     let desc;
     if(p.policy === 'comprehensive'){
       const keys = presetAddonKeys(p);
@@ -13498,7 +13499,7 @@ function applyMotorPreset(key){
   }
   Object.keys(p.sw).forEach(k => {
     const sw = document.querySelector('#sectionMotor .switch[data-key="'+k+'"]'); if(!sw) return;
-    const want = (k === 'llDrv' && state.vehicleType === 'twoWheeler') ? false : p.sw[k];   /* pillion liability stays the customer's own choice */
+    const want = p.sw[k];   /* v225: the two-wheeler takes pillion liability too */
     if(!!state.switches[k] !== want) sw.click();
   });
   /* seats: unnamed PA on every seat other than the driver (private car and two-wheeler: every seat, v219 / v220); passenger count for passenger carriers.
@@ -24587,9 +24588,9 @@ const VERIFIED_CASES = [
                   const q = state.lastQuote, a = k => (q.extras.items.find(i => i.sec === k) || {}).amount;
                   return [Math.round(q.netOD), Math.round(q.tpBase), a('II'), a('IIIi'), a('IIIii'), Math.round(q.subtotal), Math.round(q.total)].join('/');
                 } finally { $('seatCap').value = c; $('paUnPax').value = p; state.paUnSI = si; state.switches.llDrv = false; state.switches.paUn = false; } } },
-  { label:'v216 Owner PA is automatic on every class with a liability section (two-wheeler 360, others 320), every quick quote carries it, and switching it off needs a reason; a goods carrier never charges PA to un-named persons even if the switch is on', expect:'320/360/360/320/320/320|true|blocked/none|0',
+  { label:'v216 Owner PA is automatic on every class with a liability section (two-wheeler 360, others 320), every quick quote carries it with legal liability to occupants and without PA to un-named persons (v225), and switching it off needs a reason; a goods carrier never charges PA to un-named persons even if the switch is on', expect:'320/360/360/320/320/320|true|blocked/none|0',
     check:()=>{ const pa = q => (q.extras.items.find(i => i.sec === 'IIIi') || {}).amount || 'none', C = [['privateCar','s2','B',2,600000,'petrol','thirdParty',2,0,0,0,0],['twoWheeler','s2','B',2,60000,'petrol','thirdParty',2,0,0,0,0],['twoWheelerHire','s2','B',2,60000,'petrol','thirdParty',2,1,0,0,0],['pccv','taxi1000to1500','B',2,600000,'petrol','thirdParty',2,4,0,0,0],['commercial','s1','B',2,600000,'diesel','thirdParty',2,0,0,0,1],['misc','miscOther','B',2,600000,'diesel','thirdParty',2,0,0,0,1]];
-                const o = [C.map(c => { window._stRun(c); return pa(state.lastQuote); }).join('/'), MOTOR_PRESETS.every(p => p.sw.cpa)];
+                const o = [C.map(c => { window._stRun(c); return pa(state.lastQuote); }).join('/'), MOTOR_PRESETS.every(p => p.sw.cpa && p.sw.llDrv && !p.sw.paUn)];
                 window._stRun(C[0]); const why = $('cpaWhy').value; state.switches.cpa = false; $('cpaWhy').value = ''; const was = state.lastQuote; window.calculate(true); const b = state.lastQuote === was ? 'blocked' : 'quoted';
                 $('cpaWhy').value = 'pa'; window.calculate(true); o.push(b + '/' + pa(state.lastQuote)); state.switches.cpa = true; $('cpaWhy').value = why; clearErrors();
                 window._stRun(C[4]); state.switches.paUn = true; $('paUnPax').value = '2'; window.calculate(true); o.push(state.lastQuote.extras.items.filter(i => i.sec === 'IIIii').length); state.switches.paUn = false; $('paUnPax').value = '1'; return o.join('|'); } },
@@ -30803,7 +30804,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v224 · Section II liability rates as per Head Office mail of 14-12-2026</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v225 · quick quotes without PA Unnamed, with liability to occupants</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
