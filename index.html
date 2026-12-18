@@ -3396,7 +3396,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
         </select>
       </div>
     </div>
-    <div class="field">
+    <div class="field" id="bgr-loc-field">
       <label for="bgr-loc-input">Location Lookup <span style="color:var(--accent-dark);font-weight:600;text-transform:none;letter-spacing:0;font-size:10.5px">&middot; auto-picks EQ zone</span></label>
       <div class="loc-wrap">
         <input type="text" id="bgr-loc-input" placeholder="Type district or city &mdash; e.g. Hyderabad, Bhuj, Guwahati" autocomplete="off" oninput="FIRE.bgrLocInput()" onfocus="FIRE.bgrLocInput()" onblur="setTimeout(FIRE.bgrLocClose,180)">
@@ -3452,7 +3452,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
       <label for="bgr-load">Loading on FLEXA</label>
       <div class="input-suffix" data-suffix="%"><input type="number" id="bgr-load" placeholder="0" min="0" max="500" step="0.1" value="0" inputmode="decimal"></div>
     </div>
-    <div class="info-banner show" style="margin-top:8px">Sum Insured (Building &amp; Contents) and the insured name come from the Policy Details card above. Terms of 2 to 10 years use the long-term rate table; the short-period scale applies to annual policies only. FLEXA, STFI and Earthquake each take their own discount; the loading applies to FLEXA alone. Earthquake is rated by zone, Zone I 0.25&permil; to Zone IV 0.05&permil;, as on Sookshma and Laghu non-industrial risks. The Revised Underwriting Guidelines of 10 Sep 2026 do not apply to BGR.</div>
+    <div class="info-banner show" style="margin-top:8px">Sum Insured (Building &amp; Contents) and the insured name come from the Policy Details card above. Terms of 2 to 10 years use the long-term rate table; the short-period scale applies to annual policies only. FLEXA, STFI and Earthquake each take their own discount; the loading applies to FLEXA alone. Earthquake on a dwelling is 0.05&permil; in every zone; a co-operative housing society is rated by zone, Zone I 0.25&permil; to Zone IV 0.05&permil;. The Revised Underwriting Guidelines of 10 Sep 2026 do not apply to BGR.</div>
   </div>
 
   <!-- ── RISK CLASSIFICATION (all modes) — drives STFI & EQ rates ── -->
@@ -29472,9 +29472,10 @@ function drawFireCoverPages(doc, q){
    The Revised Underwriting & Rate Guidelines of 10 Sep 2026 do NOT apply to BGR.
    ══════════════════════════════════════════════════════════════════════════ */
 const BGR_RATES = {
-  /* v214 (user 03-Dec-2026): the dwelling takes the zone-wise EQ rate of Sookshma / Laghu non-industrial risks
-     (ANNEXB_EQ['non-industrial']); the office sheet has a flat 0.05, which stays as the Zone IV rate */
-  dwelling: { label:'Dwelling \u2013 Home Building / Contents',        flexa:0.056, stfi:0.075, eq:{1:0.25,2:0.15,3:0.10,4:0.05}, terror:0.07, lor:0.048, aa:0.048 },
+  /* v223 (16-Dec-2026): a dwelling takes one Earthquake rate, 0.05, in every zone - the Griha Raksha Tariff sheet and two
+     INLIAS computation sheets for Zone II (1 year 0.05, 10 years 0.536). Only the co-operative society is rated by zone.
+     v214 to v222 charged the dwelling zone-wise, 0.15 in Zone II, three times the INLIAS premium. */
+  dwelling: { label:'Dwelling \u2013 Home Building / Contents',        flexa:0.056, stfi:0.075, eq:{1:0.05,2:0.05,3:0.05,4:0.05}, terror:0.07, lor:0.048, aa:0.048 },
   coop:     { label:'Dwelling \u2013 Co-operative Housing Society',    flexa:0.121, stfi:0.15,  eq:{1:0.25,2:0.15,3:0.10,4:0.05}, terror:0.07, lor:0.102, aa:0.102 }
 };
 /* Long-term rate table (per mille, years 1-10) for the dwelling occupancy; the co-operative society
@@ -29519,6 +29520,9 @@ function bgrCompute(inp){
 function bgrRefresh(){
   const yrs = parseInt((document.getElementById('bgr-years') || {}).value, 10) || 1;
   const shF = document.getElementById('bgr-short-field'); if(shF) shF.style.display = yrs === 1 ? '' : 'none';
+  /* v223: the zone and its location lookup matter to the co-operative society only */
+  const byZone = (document.getElementById('bgr-occ') || {}).value === 'coop';
+  ['bgr-loc-field', 'bgr-eq-field'].forEach(id => { const e = document.getElementById(id); if(e) e.style.display = byZone ? '' : 'none'; });
 }
 /* v214: district / city lookup that picks the Griha Raksha earthquake zone (same list as the Fire lookup) */
 const BGR_ZONE_ROMAN = ['', 'I', 'II', 'III', 'IV'];
@@ -29531,7 +29535,7 @@ function bgrLocInput(){
   const hits = searchLocation(q);
   if(!hits.length){ box.innerHTML = '<div class="loc-empty">No district / city found. Try a nearby major city, or set the zone below.</div>'; box.classList.add('open'); return; }
   const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-  box.innerHTML = hits.map(h => `<div class="loc-item" data-loc-name="${esc(h.name)}" data-loc-zone="${h.zone}"><span class="nm">${esc(h.name)}</span><span class="zn z${h.zone}">Zone ${BGR_ZONE_ROMAN[h.zone]} · ${BGR_RATES.dwelling.eq[h.zone].toFixed(2)}‰</span></div>`).join('');
+  box.innerHTML = hits.map(h => `<div class="loc-item" data-loc-name="${esc(h.name)}" data-loc-zone="${h.zone}"><span class="nm">${esc(h.name)}</span><span class="zn z${h.zone}">Zone ${BGR_ZONE_ROMAN[h.zone]} · ${BGR_RATES.coop.eq[h.zone].toFixed(2)}‰</span></div>`).join('');
   box.querySelectorAll('.loc-item').forEach(el => el.addEventListener('mousedown', ev => { ev.preventDefault(); bgrApplyLoc(el.getAttribute('data-loc-name'), parseInt(el.getAttribute('data-loc-zone'), 10)); }));
   box.classList.add('open');
 }
@@ -29541,7 +29545,7 @@ function bgrApplyLoc(name, zone){
   const pill = document.getElementById('bgr-loc-pill'), inp = document.getElementById('bgr-loc-input');
   if(pill){
     pill.innerHTML = '<div class="tick">✓</div><div class="txt"></div>';
-    pill.querySelector('.txt').innerHTML = '<b></b> → auto-selected <b>Zone ' + BGR_ZONE_ROMAN[zone] + '</b> · ' + BGR_RATES.dwelling.eq[zone].toFixed(2) + '‰';
+    pill.querySelector('.txt').innerHTML = '<b></b> → auto-selected <b>Zone ' + BGR_ZONE_ROMAN[zone] + '</b> · ' + BGR_RATES.coop.eq[zone].toFixed(2) + '‰';
     pill.querySelector('.txt b').textContent = name;
     pill.classList.add('show');
   }
@@ -29590,11 +29594,11 @@ function calculateBGR(){
   const today = new Date().toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
   const termLabel = q.years > 1 ? q.years + ' Years (long term)' : (q.months < 12 ? (q.months === 10 ? 'Above 9 & below 12 months' : q.months + ' month' + (q.months > 1 ? 's' : '')) + ' \u00b7 short period ' + q.shortPct + '%' : '1 Year');
   let qd = `
-    <div class="quote-row"><span class="k">Sum Insured (Building &amp; Contents)</span><span class="v">${fmtR(si)}</span></div>
+    <div class="quote-row"><span class="k" style="flex-shrink:1">Sum Insured (Building &amp; Contents)</span><span class="v">${fmtR(si)}</span></div>
     <div class="quote-row"><span class="k">Occupancy</span><span class="v occ-name">${q.occLabel}</span></div>
     <div class="quote-row"><span class="k">FLEXA Rate</span><span class="v">${q.rates.flexa.toFixed(3)}\u2030${q.years > 1 ? ' (' + q.years + '-yr)' : ''}</span></div>
     <div class="quote-row"><span class="k">Policy Term</span><span class="v">${termLabel}</span></div>`;
-  qd += `<div class="quote-row"><span class="k">Earthquake Zone</span><span class="v">Zone ${['', 'I', 'II', 'III', 'IV'][q.zone]}</span></div>`;
+  if(q.occ === 'coop') qd += `<div class="quote-row"><span class="k">Earthquake Zone</span><span class="v">Zone ${['', 'I', 'II', 'III', 'IV'][q.zone]}</span></div>`;
   g('quote-details').innerHTML = qd;
   const rl = (k, v, cls) => `<div class="line${cls ? ' ' + cls : ''}"><span class="k">${k}</span><span class="v${cls === 'sub' ? ' discount' : ''}">${v}</span></div>`;
   let html = '';
@@ -29604,7 +29608,7 @@ function calculateBGR(){
   if(q.load > 0) html += rl(`Loading on FLEXA (${inp.loadPct}%)`, '+ ' + fmtR(q.load), 'sub');
   html += rl(`STFI \u00b7 ${q.rates.stfi.toFixed(3)}\u2030`, fmtR(q.p.stfi));
   if(q.stfiDisc > 0) html += rl(`Discount on STFI (${inp.stfiDiscPct}%)`, '\u2212 ' + fmtR(q.stfiDisc), 'sub');
-  html += rl(`Earthquake \u00b7 Zone ${['', 'I', 'II', 'III', 'IV'][q.zone]} \u00b7 ${q.rates.eq.toFixed(3)}\u2030`, fmtR(q.p.eq));
+  html += rl(`Earthquake${q.occ === 'coop' ? ' \u00b7 Zone ' + ['', 'I', 'II', 'III', 'IV'][q.zone] : ''} \u00b7 ${q.rates.eq.toFixed(3)}\u2030`, fmtR(q.p.eq));
   if(q.eqDisc > 0) html += rl(`Discount on Earthquake (${inp.eqDiscPct}%)`, '\u2212 ' + fmtR(q.eqDisc), 'sub');
   if(inp.terror) html += rl(`Terrorism \u00b7 ${q.rates.terror.toFixed(3)}\u2030`, fmtR(q.p.terror));
   if(inp.lorSI > 0 || inp.aaSI > 0 || inp.paPersons > 0){
@@ -29791,7 +29795,7 @@ function buildBgrPDF(returnBlob){
       ['Product', 'Bharat Griha Raksha'],
       ['Occupancy', q.occLabel],
       ['Policy Term', q.termLabel],
-      ['Earthquake Zone', 'Zone ' + zoneName],
+      q.occ === 'coop' ? ['Earthquake Zone', 'Zone ' + zoneName] : null,
       ['Sum Insured (Building & Contents)', OICPDF.fmtIN(q.si)]
     ].filter(Boolean) },
     { bar:'Covers', rows:[
@@ -30066,10 +30070,13 @@ window.FIRE_VERIFIED = [
     check:()=>{ const q = bgrCompute({occ:'dwelling', years:5, months:12, zone:4, terror:true, si:1000000}); return [q.rates.flexa, q.rates.stfi, q.rates.eq, q.rates.terror, q.rates.lor].map(v=>v.toFixed(3)).concat([q.rates.pa]).join('/'); } },
   { label:'BGR: co-operative society annual FLEXA 0.121, STFI 0.15, EQ Zone I 0.25, add-ons 0.102; 3-month short period = 29% of annual', expect:'0.121/0.150/0.250/0.102/29',
     check:()=>{ const q = bgrCompute({occ:'coop', years:1, months:3, zone:1, terror:true, si:1000000}); return [q.rates.flexa, q.rates.stfi, q.rates.eq, q.rates.lor].map(v=>v.toFixed(3)).join('/') + '/' + q.shortPct; } },
-  { label:'BGR: dwelling Earthquake by zone as on Sookshma / Laghu non-industrial (Zone I 0.25, 5-year 1.305), STFI discount 50% and EQ discount 20% each on its own premium -> 272 / 72 / net 1,474 on SI 72,41,850 (v214, user rule 03-Dec-2026)', expect:'0.250/1.305/0.050/272/72/1474',
+  { label:'BGR: dwelling Earthquake is 0.05 in every zone (Zone I 5-year 0.261), STFI discount 50% and EQ discount 20% each on its own premium -> 272 / 72 / net 1,474 on SI 72,41,850 (v214, rate corrected v223)', expect:'0.050/0.261/0.050/272/72/1474',
     check:()=>{ const a = bgrCompute({occ:'dwelling', years:1, months:12, zone:1, terror:true, si:1000000}), b = bgrCompute({occ:'dwelling', years:5, months:12, zone:1, terror:true, si:1000000});
                 const c = bgrCompute({occ:'dwelling', years:1, months:12, zone:4, terror:true, si:7241850, stfiDiscPct:50, eqDiscPct:20});
                 return [a.rates.eq, b.rates.eq, c.rates.eq].map(v=>v.toFixed(3)).concat([c.stfiDisc, c.eqDisc, c.net].map(v=>Math.round(v))).join('/'); } },
+  { label:'BGR: dwelling Rs.1 crore in Zone II with one PA -> INLIAS sheets: 1 year EQ 500, net 1,820, GST 328; 10 years EQ 5,360, net 19,038, GST 3,427. Co-operative society in Zone II stays 0.15 (v223)', expect:'500/1820/328/5360/19038/3427/0.15',
+    check:()=>[1, 10].map(y => { const q = bgrCompute({occ:'dwelling', years:y, months:12, zone:2, terror:false, si:1e7, paPersons:1}); return [q.p.eq, q.net, q.gst].map(v => Math.round(v)).join('/'); })
+                .concat([bgrCompute({occ:'coop', years:1, months:12, zone:2, terror:false, si:1e7}).rates.eq]).join('/') },
   { label:'BGR layout: the Griha Raksha card shows and the premium breakdown inside the result card is not hidden with the other Fire cards (v201)', expect:'true/true',
     check:()=>{ const els = [...document.querySelectorAll('#sectionFire .card')], pf = (document.getElementById('policy-period') || {closest:()=>null}).closest('.field');
                 const was = els.map(c => c.style.display), pfWas = pf ? pf.style.display : '', rc = document.getElementById('result-card'), rcVis = rc.classList.contains('visible');
@@ -30783,7 +30790,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v222 · switch knobs in place on phones</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v223 · Griha Raksha dwelling earthquake rate 0.05 in every zone</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
