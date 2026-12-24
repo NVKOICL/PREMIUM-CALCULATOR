@@ -12896,7 +12896,7 @@ document.querySelectorAll('.vehicle-tab').forEach(btn=>{
     _imt23ManualOff = false;
     _rsaManualOff = false; _rsaTpWanted = false;
     _addonsDropped = [];     /* a different class is a different set of covers */
-    cpaAuto();
+    cpaAuto(); llAuto();
     updatePassengerField();
     updateAll();
     autoBundleForNewVehicle();
@@ -12920,7 +12920,7 @@ document.querySelectorAll('input[name="pccvCat"]').forEach(r=>{
 document.querySelectorAll('input[name="twUse"]').forEach(r=>{
   r.addEventListener('change',()=>{
     state.vehicleType = r.value==='hire' ? 'twoWheelerHire' : 'twoWheeler';
-    cpaAuto();
+    cpaAuto(); llAuto();
     updatePassengerField();
     updateAll();
     autoBundleForNewVehicle();
@@ -13083,6 +13083,18 @@ function cpaAuto(){
   if(sw){ sw.classList.add('on'); (sw.querySelector('input') || {}).checked = true; }
   syncCpaWhy();
 }
+/* v229 (user rule): Section II legal liability to occupants / pillion is mandatory on private cars and two-wheelers, like
+   Owner PA. It comes on by itself and stays on; one that came on by itself is not carried to a class without Section II. */
+let _llAuto = false;
+function llAuto(){
+  const on = fourLayer(state.vehicleType);
+  if(on || _llAuto){
+    state.switches.llDrv = on;
+    const sw = document.querySelector('#llRow .switch[data-key="llDrv"]');
+    if(sw){ sw.classList.toggle('on', on); (sw.querySelector('input') || {}).checked = on; }
+  }
+  _llAuto = on;
+}
 function syncCpaWhy(){
   const w = $('cpaWhyWrap'); if(!w) return;
   if(state.switches.cpa) $('cpaWhy').value = '';
@@ -13098,12 +13110,6 @@ function syncFourLayerRows(){
     if(ow.dataset.vt !== vt){
       ow.dataset.vt = vt; $('occCount').value = ''; $('occRate').value = '';
       if(tw && state.switches.paUn) $('paUnPax').value = String(occDefault());   /* the count belonged to the previous class */
-      /* the two-wheeler never charged this switch before v216: one left on from another class must not add a cover nobody wanted */
-      if(tw && state.switches.llDrv){
-        state.switches.llDrv = false;
-        const sw = document.querySelector('#llRow .switch[data-key="llDrv"]');
-        if(sw){ sw.classList.remove('on'); (sw.querySelector('input') || {}).checked = false; }
-      }
     }
     ow.style.display = on ? 'flex' : 'none';
     if(on){ $('occCount').placeholder = String(occDefault()); $('occRate').placeholder = String(RATES.optional.sec2PerPerson[vt]); }
@@ -13118,8 +13124,8 @@ function syncFourLayerRows(){
   if($('optFormRow')) $('optFormRow').style.display = (on && !($('polOD') && $('polOD').checked)) ? 'flex' : 'none';
   if(on){
     set('llRowTitle', 'Section II \u2014 Legal Liability to ' + who);
-    set('llRowHint', 'Optional. Occupants and the insured\'s employees, up to the seating capacity incl. driver. Not covered here: the owner, parents / spouse / children, and any driver who is not the insured\'s employee. ' + 'Rs. ' + RATES.optional.sec2PerPerson[vt] + ' per person a year, charged on every seat unless you enter another number');
-    /* both optional covers can be taken on a Liability Only policy as well */
+    set('llRowHint', 'Mandatory. Occupants and the insured\'s employees, up to the seating capacity incl. driver. Not covered here: the owner, parents / spouse / children, and any driver who is not the insured\'s employee. ' + 'Rs. ' + RATES.optional.sec2PerPerson[vt] + ' per person a year, charged on every seat unless you enter another number');
+    /* both covers go on a Liability Only policy as well */
     if(!($('polOD') && $('polOD').checked)) ['llRow', 'paUnRow'].forEach(id => { const e = $(id); if(e) e.classList.add('visible'); });
   }
 }
@@ -13579,6 +13585,9 @@ renderMotorPresets();
 document.querySelectorAll('#sectionMotor .switch').forEach(s=>{
   s.addEventListener('click',()=>{
     const key = s.dataset.key;
+    if(key==='llDrv' && state.switches.llDrv && fourLayer(state.vehicleType)){   /* v229 */
+      toast('Legal liability to ' + (state.vehicleType === 'twoWheeler' ? 'pillion rider' : 'occupants') + ' is mandatory'); return;
+    }
     state.switches[key] = !state.switches[key];
     if(key==='imt23') _imt23ManualOff = !state.switches[key];
     s.classList.toggle('on', state.switches[key]);
@@ -17531,6 +17540,7 @@ $('resetBtn').addEventListener('click', ()=>{
     s.classList.toggle('on', state.switches[s.dataset.key]);
     (s.querySelector('input')||{}).checked = state.switches[s.dataset.key];
   });
+  _llAuto = false; llAuto();   /* v229 */
   /* this reset runs after the policy-type change that would have applied them, so run the
      automatic switches again - IMT-23 on the commercial classes */
   updateAll();
@@ -17711,7 +17721,7 @@ function loadDraft(){
     if(d.occCount && $('occCount')) $('occCount').value = d.occCount;
     if(d.occRate && $('occRate')) $('occRate').value = d.occRate;
     if(d.switches){
-      if(d.occCount === undefined && d.vehicleType === 'twoWheeler') d.switches.llDrv = false;   /* a draft from before v216 */
+      if(fourLayer(d.vehicleType)) d.switches.llDrv = true;   /* v229: mandatory */
       if(!d.cpaWhy) d.switches.cpa = true;   /* Owner PA off without a reason: back on */
       if($('cpaWhy')) $('cpaWhy').value = d.cpaWhy || '';
       Object.assign(state.switches, d.switches);
@@ -18195,6 +18205,7 @@ $('dqOpenForm').addEventListener('click', () => {
 /* ================================================================
    INIT
    ================================================================ */
+llAuto();
 updateAll();
 updatePaUnSiList();
 updateAgeBadge();
@@ -23525,6 +23536,7 @@ async function loadSavedQuoteIntoForm(id, asDuplicate){
       state.switches = Object.assign({}, state.switches, d.switches);
       if(!d.cpaWhy) state.switches.cpa = true;   /* v216: Owner PA off without a reason comes back on */
       if($$('cpaWhy')) $$('cpaWhy').value = d.cpaWhy || '';
+      if(fourLayer(state.vehicleType)) state.switches.llDrv = true;   /* v229: mandatory, also on a quote saved without it */
       _imt23ManualOff = !d.switches.imt23;
     }
     _sipManualOverride = true; _sipClamp = null;
@@ -24659,6 +24671,12 @@ const VERIFIED_CASES = [
                 window._stRun(C[0]); const why = $('cpaWhy').value; state.switches.cpa = false; $('cpaWhy').value = ''; const was = state.lastQuote; window.calculate(true); const b = state.lastQuote === was ? 'blocked' : 'quoted';
                 $('cpaWhy').value = 'pa'; window.calculate(true); o.push(b + '/' + pa(state.lastQuote)); state.switches.cpa = true; $('cpaWhy').value = why; clearErrors();
                 window._stRun(C[4]); state.switches.paUn = true; $('paUnPax').value = '2'; window.calculate(true); o.push(state.lastQuote.extras.items.filter(i => i.sec === 'IIIii').length); state.switches.paUn = false; $('paUnPax').value = '1'; return o.join('|'); } },
+  { label:'v229 Section II legal liability is mandatory on private cars and two-wheelers (user rule): on by itself when the class is picked, stays on when tapped, and does not carry to a goods carrier, where LL to paid driver starts off', expect:'true/true|true/true|false/true',
+    check:()=>{ const keep = state.vehicleType, auto = _llAuto, sw = document.querySelector('#llRow .switch[data-key="llDrv"]'), o = [];
+                try{ state.switches.llDrv = false;
+                  ['privateCar','twoWheeler','commercial'].forEach(vt => { state.vehicleType = vt; llAuto(); const a = state.switches.llDrv; sw.click(); o.push(a + '/' + (state.switches.llDrv && sw.classList.contains('on'))); });
+                } finally { clearTimeout(autoCalcTimer); state.vehicleType = keep; state.switches.llDrv = false; sw.classList.remove('on'); sw.querySelector('input').checked = false; _llAuto = auto; }
+                return o.join('|'); } },
   { label:'v216 Customer Option Form: printed behind a private car / two-wheeler quote with the four section premiums adding up to the net premium, on one page; not on stand-alone OD, not for a goods carrier, not with the box unticked; the box is off until the agent ticks it (v217)', expect:'1/0/0/0|true|true|false',
     check:()=>{ const n = (c, f) => { window._stRun(c); if(f) f(); window.calculate(true); return generatePDF(state.lastQuote).doc.output().split('(CUSTOMER OPTION FORM)').length - 1; };
                 const car = pt => ['privateCar','s2','B',2,600000,'petrol',pt,2,0,0,0,0], keep = $('optForm').checked; $('optForm').checked = true;
@@ -30935,7 +30953,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v228 · Premiums and wordings matched to the 2026 prospectuses and policy documents (health, Fire, Shopkeeper, Umbrella)</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v229 · Legal liability to occupants / pillion is mandatory on private cars and two-wheelers</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
