@@ -14420,6 +14420,11 @@ function calculate(silent=false){
 
   // OD applies for Package (comprehensive) and Standalone OD (odOnly)
   const hasOD = data.policyType === 'comprehensive' || data.policyType === 'odOnly';
+  /* v226: on a goods carrier INLIAS counts the Geographical Extension own damage premium (GR.4) in the IMT-23 base and in the
+     Nil Depreciation base. Sheet R/252402/31/2027/1773 (23/12/2026), Basic OD 25,890, towing 500, extension 400:
+     IMT-23 15% of 26,790 = 4,018.50 (3,958.50 without the extension), Nil Depreciation 20% of 25,890 + 4,018.50 + 400 = 6,062.
+     The extension itself takes no OD discount. PCCV and Misc: no sheet seen, unchanged. */
+  const geoODInBases = (hasOD && data.vehicleType === 'commercial' && data.switches.geoExt) ? Math.max(0, Math.round(data.geoExtOD) || 0) : 0;
   if(hasOD){
     odRateConfig = resolveODRateConfig(data.vehicleType, data.slab, ageBracket.key, data.zone, data.paxCount);
     const odPct = (odRateConfig.rate / 100) * fuelCfg.odMult;
@@ -14667,7 +14672,7 @@ function calculate(silent=false){
     if(data.switches.imt23 && hasOD){
       if(isGCCV){
         // GCCV (ODS AZ80): IMT-23 GROSS = 15% × (Basic OD + Electrical + CNG + Towing)
-        imt23NetForNilDep = Math.round(imt23BaseFor('commercial', odBase, odElecAcc, odCNGKit, gccvTowingPremium, 0) * 0.15);
+        imt23NetForNilDep = Math.round(imt23BaseFor('commercial', odBase, odElecAcc, odCNGKit, gccvTowingPremium + geoODInBases, 0) * 0.15);
       } else if(data.vehicleType === 'misc'){
         // Misc (ODS AZ93): IMT-23 = 15% × (Basic OD + Electrical + CNG + Towing
         // + Overturning). The Nil-Dep base must use the SAME gross figure the
@@ -14738,7 +14743,7 @@ function calculate(silent=false){
             const slabEntry = slabs.find(s => ageMonths <= s.maxMonths);
             if(slabEntry && slabEntry.rate !== null){
               rate = slabEntry.rate;
-              rateLabel = `${(rate*100).toFixed(0)}% on Basic OD + Acc + IMT 23 · ${slabEntry.label}`;
+              rateLabel = `${(rate*100).toFixed(0)}% on Basic OD + Acc + IMT 23${geoODInBases > 0 ? ' + Geo Ext' : ''} · ${slabEntry.label}`;
             }
           }
 
@@ -14816,7 +14821,7 @@ function calculate(silent=false){
             // R/433703/31/2027/913 (21/09/2026): Nil Dep 20% of 31,376.80 = 6,275, CNG 392.19 not in
             // it. A declared aftermarket kit (4% of its value) stays in. GCCV unverified - unchanged.
             const cngForNilDep = (odCNGInbuilt && data.vehicleType === 'pccv') ? 0 : odCNGKit;
-            base = odBase + odElecAcc + cngForNilDep + imt23NetForNilDep;
+            base = odBase + odElecAcc + cngForNilDep + imt23NetForNilDep + geoODInBases;   /* v226: GCCV only, 0 elsewhere */
           } else if(data.vehicleType === 'privateCar' || data.vehicleType === 'twoWheeler'){
             // FIX: ODS 'EJ' column — base = IDV + Electrical Acc + CNG/LPG kit
             // value + Non-Electrical Acc (was IDV + Elec Acc only).
@@ -15127,7 +15132,7 @@ function calculate(silent=false){
     if(ncbRate > 0){
       // IMT23 gross (15% × Basic OD + Towing) — before any discount
       const imt23GrossGCCV = data.switches.imt23
-        ? Math.round(imt23BaseFor('commercial', odBase, odElecAcc, odCNGKit, gccvTowingPremium, 0) * 0.15)
+        ? Math.round(imt23BaseFor('commercial', odBase, odElecAcc, odCNGKit, gccvTowingPremium + geoODInBases, 0) * 0.15)
         : 0;
 
       // Per rule (matches user example):
@@ -15274,7 +15279,7 @@ function calculate(silent=false){
     // accessories or a kit were declared — and the Nil-Dep and NCB bases, which
     // both contain IMT-23, inherited the shortfall.
     const imt23Base = (data.vehicleType === 'misc' || isGCCV || data.vehicleType === 'pccv')
-      ? imt23BaseFor(data.vehicleType, odBase, odElecAcc, odCNGKit, gccvTowingPremium, imt47Amt, imt34Amt)
+      ? imt23BaseFor(data.vehicleType, odBase, odElecAcc, odCNGKit, gccvTowingPremium + geoODInBases, imt47Amt, imt34Amt)
       : odBase;
     const imt23Gross   = Math.round(imt23Base * 0.15);
     const imt23DiscAmt = (data.odDiscount > 0) ? Math.round(imt23Gross * (data.odDiscount / 100)) : 0;  // Fixed: was isGCCV only
@@ -15284,6 +15289,7 @@ function calculate(silent=false){
     if(imt23Base > odBase){
       if(odElecAcc > 0 || odCNGKit > 0) _imt23Parts.push('Acc');
       if(gccvTowingPremium > 0)         _imt23Parts.push('Towing');
+      if(geoODInBases > 0)              _imt23Parts.push('Geo Ext');
       if(data.vehicleType === 'misc' && imt47Amt > 0) _imt23Parts.push('Overturning');
       if(data.vehicleType === 'misc' && imt34Amt > 0) _imt23Parts.push('IMT-34');
     }
@@ -24569,6 +24575,18 @@ const VERIFIED_CASES = [
                 o.push(rs('Total Section I') + rs('Persons covered: 5') + rs('Total Section III') + rs('Total Section IV') === Math.round(qc.subtotal));
                 o.push(motorOdSecIV('damage under Section 1 and Section II'));
                 return o.join('|'); } },
+  { label:'v226 INLIAS R/252402/31/2027/1773 (GCCV Package, 23-12-2026, 9,750 kg, zone C, IDV 15,00,000, OD discount 65%, towing 500, Nil Dep 20% less 20%, Engine Protect, RTI, Consumables, EMI 900, LL for 2), computed twice: without Geographical Extension IMT-23 15% of 26,390 = 3,959, Nil Dep 5,970, net 56,829, total 63,525; with it (OD 400, liability 100) the 400 joins both bases: IMT-23 15% of 26,790 = 4,019, Nil Dep 20% of 25,890 + 4,019 + 400 = 6,062, net 57,424, total 64,226', expect:'3959/5970/56829/63525|4019/6062/57424/64226',
+    check:()=>{ const keep = { emi:$('emiAmtInput').value, ten:state.emiTenure, ll:$('llGccvCount').value, gO:$('geoExtOD').value, gT:$('geoExtTP').value };
+                try{ window._stRun(['commercial','s2','C',1,1500000,'diesel','comprehensive',0,0,0,0,1]);
+                  $('regDate').value = '2025-12-22'; $('incDate').value = '2026-12-23'; $('gcvActualGVW').value = '9750'; renderAddons();
+                  ['nilDep','engineProtect','rti','consumables','emiProtect','towing10k'].forEach(k => { const i = document.querySelector('#addonsGrid input[data-addon="' + k + '"]'); if(i) i.checked = true; });
+                  $('emiAmtInput').value = '10000'; state.emiAmt = 10000; state.emiTenure = '2'; state.switches.cpa = true; state.switches.llDrv = true; $('llGccvCount').value = '2';
+                  _sipManualOverride = true; state.odDiscount = 65; state.nilDepDiscount = 20; _nilDepManual = true; $('geoExtOD').value = '400'; $('geoExtTP').value = '100';
+                  const run = geo => { state.switches.geoExt = geo; window.calculate(true); const q = state.lastQuote, n = q.addons.items.find(i => /Nil Dep/i.test(i.name)) || {}, m = q.extras.items.find(e => /IMT 23/.test(e.name)) || {};
+                                       return [m.grossAmount, n.grossAmount, Math.round(q.subtotal), Math.round(q.total)].join('/'); };
+                  return run(false) + '|' + run(true);
+                } finally { state.switches.geoExt = false; state.switches.llDrv = false; $('emiAmtInput').value = keep.emi; state.emiTenure = keep.ten; $('llGccvCount').value = keep.ll; $('geoExtOD').value = keep.gO; $('geoExtTP').value = keep.gT;
+                            _sipManualOverride = false; _nilDepManual = false; state.nilDepDiscount = 0; document.querySelectorAll('#addonsGrid input[data-addon]').forEach(i => { i.checked = false; }); } } },
   { label:'v224 INLIAS R/414890/31/2027/2870, new two-wheeler, bundled 5 years, 151-350 cc, zone A, IDV 1,83,591, OD discount 85%, Nil Depreciation 734 less 40% = 440: own damage 494, third party 7,365, owner PA 1,607, pillion PA 2 x Rs.2 lakh x Rs.90 = 360, pillion liability 2 x 674 = 1,348, net 11,614, total 13,704', expect:'494/440/7365/1607/360/1348/11614/13704',
     check:()=>{ const si = state.paUnSI, px = $('paUnPax').value, nd = document.querySelector('#addonsGrid input[data-addon="nilDep"]'), ndW = nd && nd.checked, r = document.querySelector('#addonsGrid input[data-addon="rsa"]'), rw = r && r.checked;
                 try{ window._stRun(['twoWheeler','s3','A',0,183591,'petrol','comprehensive',0,0,0,0,0]);
@@ -30804,7 +30822,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v225 · quick quotes without PA Unnamed, with liability to occupants</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v226 · GCCV Geographical Extension counted in IMT-23 and Nil Depreciation</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
