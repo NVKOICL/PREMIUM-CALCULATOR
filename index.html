@@ -2669,6 +2669,9 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
       </button>
       <input type="hidden" id="ohAges" value="42" />
     </div>
+    <div class="field" id="ohEntryLoadWrap" style="display:none">
+      <label class="lbl"><input type="checkbox" id="ohEntryLoad" onchange="ohCalc()" /> New entrant above 65: joined this policy after age 65 (10% entry loading, on every renewal too)</label>
+    </div>
     <div class="field" id="ohCoPayWrap">
       <label class="lbl">Voluntary co-payment</label>
       <select id="ohCoPay" onchange="ohCalc()" style="width:100%;padding:11px">
@@ -25400,16 +25403,25 @@ function ohCalc(){
   const zone=$('ohZone')?$('ohZone').value:'I';
   const plan=$('ohPlan')?$('ohPlan').value:'Silver';
   const out=$('ohOut');
+  /* v227: the 10% entry loading of Individual Mediclaim is for a person who JOINED after age 65 (entry extended up to 70), and it
+     stays on every renewal. It is not an age loading: a member who joined at 65 or below pays the chart rate at 66 and after
+     (INLIAS 252400/48/2027/3230: Rs. 5 lakh, band 61-70, 29,119 with no loading). The chart cannot tell the two apart, so the
+     agent says so with this box, shown only when a member is above 65. */
+  { const elw=$('ohEntryLoadWrap'); if(elw) elw.style.display=(prod==='OMP' && ages.some(a=>a>65))?'':'none'; }
   if(!ages.length){ out.innerHTML='<div class="hint">Enter at least one age.</div>'; return; }
   let rows=[], base=0, notes=[], bspGross=null;
 
   if(prod==='OMP'){
     const T=(freq==='half')?OMP_H:OMP_Y;
     if(!T[si]){ out.innerHTML='<div class="hint">Sum insured not in the chart.</div>'; return; }
+    const lateJoiner=!!($('ohEntryLoad') && $('ohEntryLoad').checked);
     ages.forEach((a,i)=>{
       let pr=T[si][ompBandIdx(a)];
       let ld=0;
-      if(a>65 && a<=70){ ld=Math.round(pr*0.10); notes.push('Age '+a+': entry load 10% (65\u201370 yrs)'); }
+      if(a>65){
+        if(lateJoiner){ ld=Math.round(pr*0.10); notes.push('Age '+a+': 10% entry loading (joined after age 65)'); }
+        else notes.push('Age '+a+': rated as a continuing member who joined at 65 or below, so no entry loading');
+      }
       rows.push({label:'Member '+(i+1)+' (age '+a+', band '+OMP_BANDS[ompBandIdx(a)]+')',amt:pr+ld});
       base+=pr+ld;
     });
@@ -25654,7 +25666,7 @@ function ohSharePDF(){
 function ohNewQuote(){
   ohPersonAges = [42]; const ag = document.getElementById('ohAges'); if(ag) ag.value = '42';
   if(typeof ohRenderPersons === 'function') ohRenderPersons();
-  ['ohPA','ohTPA','ohOnline','ohStuRoom','ohStuLoyalty','ohStuStaff','ohStuPortal','omiStaff','omiDigital','ohRemoveCoPay'].forEach(function(id){ const e = document.getElementById(id); if(e) e.checked = false; });
+  ['ohPA','ohTPA','ohOnline','ohEntryLoad','ohStuRoom','ohStuLoyalty','ohStuStaff','ohStuPortal','omiStaff','omiDigital','ohRemoveCoPay'].forEach(function(id){ const e = document.getElementById(id); if(e) e.checked = false; });
   ['ohCoPay','ohRestore','ohWaiver','ohLHSB'].forEach(function(id){ const e = document.getElementById(id); if(e) e.value = '0'; });
   if(typeof ohSyncUI === 'function') ohSyncUI();
   if(typeof toast === 'function') toast('New quote');
@@ -30117,6 +30129,14 @@ window.FIRE_VERIFIED = [
                 const inner = [...document.querySelectorAll('#result-card .card')].every(c => c.style.display !== 'none');
                 els.forEach((c, i) => { c.style.display = was[i]; }); if(pf) pf.style.display = pfWas; rc.classList.toggle('visible', rcVis);
                 return shown + '/' + inner; } },
+  { label:'v227 Individual Mediclaim entry loading (INLIAS 252400/48/2027/3230: Rs.5 lakh, band 61-70, 29,119): a member above 65 pays the chart rate unless the agent ticks "joined after age 65"; ticked, 10% is added at 66 (32,031) and still at 72 (35,823 + 3,582 = 39,405); the box shows only for a member above 65 and never loads a younger one (age 30 stays at the chart 7,095)', expect:'29119/32031/39405/7095|false/true',
+    check:()=>{ const sel = document.getElementById('ohProduct'), was = sel.value, out = document.getElementById('ohOut'), html = out.innerHTML, ag = document.getElementById('ohAges'), agWas = ag.value, si = document.getElementById('ohSI'), fq = document.getElementById('ohFreq'), fqWas = fq.value, siWas = si.value, box = document.getElementById('ohEntryLoad'), wrap = document.getElementById('ohEntryLoadWrap');
+                const tot = () => parseInt((out.innerText.match(/Total premium\s*Rs\.\s*([\d,]+)/) || [])[1].replace(/,/g, ''), 10);
+                try{ sel.value = 'OMP'; ohSyncUI(); fq.value = 'yearly'; si.value = '500000';
+                  const run = (age, late) => { ag.value = String(age); box.checked = late; ohCalc(); return tot(); };
+                  const a = [run(66, false), run(66, true), run(72, true), run(30, true)].join('/'); const shown = [(run(30, true), wrap.style.display !== 'none'), (run(66, false), wrap.style.display !== 'none')].join('/');
+                  return a + '|' + shown;
+                } finally { box.checked = false; ag.value = agWas; fq.value = fqWas; sel.value = was; ohSyncUI(); if([...si.options].some(o => o.value === siWas)) si.value = siWas; out.innerHTML = html; } } },
   { label:'Overseas Mediclaim (OMP) carries no GST; Group Mediclaim keeps GST at 18% (v205, user 10-Nov-2026)', expect:'false/true/true',
     check:()=>{ const sel = document.getElementById('ohProduct'), was = sel.value, out = document.getElementById('ohOut'), html = out.innerHTML;
                 const run = p => { sel.value = p; ohSyncUI(); ohCalc(); return out.innerText; };
@@ -30822,7 +30842,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v226 · GCCV Geographical Extension counted in IMT-23 and Nil Depreciation</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v227 · Individual Mediclaim 10% entry loading only for a person who joined after 65</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
