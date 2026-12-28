@@ -1112,6 +1112,14 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
 .member-item.eldest .member-badge{background:var(--grad-accent);color:#fff;box-shadow:0 2px 6px rgba(37,99,235,.3)}
 .member-age-input{width:76px;padding:9px 10px;font-size:14px;font-weight:600;text-align:center;border-radius:9px;border:1.5px solid var(--border);background:#fff;font-family:inherit;color:var(--ink);min-height:auto}
 .member-age-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.dob-box{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dob-box label,.dob-start-row label{font-size:11px;color:var(--mute);font-weight:600;white-space:nowrap;margin:0;text-transform:none;letter-spacing:0}
+.dob-box .dob-input{width:128px;flex:none;padding:8px 10px;min-height:auto}
+.dob-box .dob-cal{width:42px;height:40px;flex:none;padding:0;min-height:auto;position:relative;color:transparent;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e3a8a' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E") center/18px no-repeat}
+.dob-box .dob-cal::-webkit-datetime-edit{display:none}
+.dob-box .dob-cal::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.dob-start-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.dob-start-row .dob-start{width:160px;flex:none;padding:8px 10px;min-height:auto}
 .member-remove{background:none;border:none;color:var(--mute);cursor:pointer;font-size:20px;line-height:1;padding:4px 8px;border-radius:8px;transition:all .15s}
 .member-remove:hover{background:rgba(179,38,30,.08);color:var(--danger)}
 .add-member-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:12px;border:1.5px dashed var(--border-strong);border-radius:var(--radius-sm);background:transparent;font-family:inherit;font-size:13px;font-weight:700;color:var(--accent-dark);cursor:pointer;transition:all .18s;min-height:48px;letter-spacing:.01em}
@@ -2669,6 +2677,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
         + Add person
       </button>
       <input type="hidden" id="ohAges" value="42" />
+      <div class="dob-start-row"></div>
     </div>
     <div class="field" id="ohEntryLoadWrap" style="display:none">
       <label class="lbl"><input type="checkbox" id="ohEntryLoad" onchange="ohCalc()" /> New entrant above 65: joined this policy after age 65 (10% entry loading, on every renewal too)</label>
@@ -2833,6 +2842,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
       <svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
       Add Member
     </button>
+    <div class="dob-start-row"></div>
     <div class="hint" style="margin-top:8px;font-size:11px;color:var(--mute);line-height:1.5">
       <strong>Multi-member rule (per Premium Chart):</strong> Eldest insured pays 100%. Each additional member 65 yrs &amp; below pays 55%. Each additional member 66+ pays 75%. <em>Applies to family floater basis.</em>
     </div>
@@ -9741,6 +9751,7 @@ window.OUM.VERIFIED = [
       <svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
       Add Member
     </button>
+    <div class="dob-start-row"></div>
     <div class="hint" style="margin-top:8px;font-size:11px;color:var(--mute);line-height:1.5">
       <strong>Multi-member rule (per YEC chart):</strong> Eldest = Primary (100%) · Second eldest = Secondary adult (75%) · All other members incl. children (50%).
     </div>
@@ -9761,6 +9772,7 @@ window.OUM.VERIFIED = [
       <svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
       Add to Floater 2
     </button>
+    <div class="dob-start-row"></div>
 
     <div class="hint" style="margin-top:10px;font-size:11px;color:var(--mute);line-height:1.5">
       Each floater group is independently priced: <strong>eldest of the group = 100%, second eldest = 75%, others = 50%.</strong>
@@ -18909,6 +18921,126 @@ function hRenderMembersKeepingFocus(){
     if(back){ back.focus(); try{ if(pos != null) back.setSelectionRange(pos, pos); }catch(e){} }
   }
 }
+/* v230: date of birth beside every health age box. A date of birth fills the age with the years
+   completed on the policy start date, which is how the health documents count age (45 years 364 days
+   is 45). A typed age still works and clears a date of birth that no longer agrees with it. A member
+   is named by a key: h:0 Sampoorna, y:0 Youth Eco Care, y1:0 / y2:0 its two floaters, oh:0 the rest. */
+let healthStartISO = '';          /* '' = today */
+let ohPersonDobs = [''];
+function healthStart(){
+  if(healthStartISO) return healthStartISO;
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function dobToISO(t){
+  const m = String(t || '').trim().match(/^(\d{1,2})[\/\-. ](\d{1,2})[\/\-. ](\d{4})$/);
+  if(!m) return '';
+  const d = +m[1], mo = +m[2], y = +m[3], dt = new Date(y, mo - 1, d);
+  if(y < 1900 || dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+  return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+/* completed years on the given date, or null when it is not a date of birth on or before that date */
+function dobAge(text, onISO){
+  const b = dobToISO(text), on = onISO || healthStart();
+  if(!b || b > on) return null;
+  const a = +on.slice(0, 4) - +b.slice(0, 4) - (on.slice(5) < b.slice(5) ? 1 : 0);
+  return a > 120 ? null : a;
+}
+function dobList(k){ return k === 'h' ? hState.members : k === 'y' ? yState.members : k === 'y1' ? yState.group1 : k === 'y2' ? yState.group2 : null; }
+function dobGet(key){
+  const p = key.split(':'), l = dobList(p[0]);
+  return (l ? (l[p[1]] || {}).dob : ohPersonDobs[p[1]]) || '';
+}
+function dobSet(key, text){
+  const p = key.split(':'), l = dobList(p[0]);
+  if(!l) ohPersonDobs[p[1]] = text; else if(l[p[1]]) l[p[1]].dob = text;
+}
+function dobSetAge(key, age){
+  const p = key.split(':'), l = dobList(p[0]);
+  if(!l) ohPersonAges[p[1]] = age; else if(l[p[1]]) l[p[1]].age = Math.min(99, age);
+}
+/* an age was typed: a date of birth that gives another age goes */
+function dobAgeTyped(key, age){
+  const t = dobGet(key);
+  if(!t) return;
+  const a = dobAge(t);
+  if(a !== null && (key.slice(0, 2) === 'oh' ? a : Math.min(99, a)) === age) return;
+  dobSet(key, '');
+  document.querySelectorAll('[data-dob="' + key + '"]').forEach(e => { e.value = ''; });
+}
+function dobBoxHTML(key, name){
+  const t = dobGet(key);
+  return '<div class="dob-box"><label>Date of birth</label>'
+    + '<input class="dob-input" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="DD/MM/YYYY" aria-label="Date of birth, ' + name + '" value="' + t + '" data-dob="' + key + '" />'
+    + '<input class="dob-cal" type="date" title="Pick from calendar" aria-label="Pick date of birth, ' + name + '" value="' + dobToISO(t) + '" data-dob="' + key + '" /></div>';
+}
+function dobRefresh(k){
+  if(k === 'h'){ renderHMembers(); _hShape = hMemberShape(); updateHPaRows(); updateRiskBadge(); hCalcAndShow(); }
+  else if(k === 'oh'){ ohRenderPersons(); ohCalc(); }
+  else { renderYecAll(); updateYecFamDisc(); yecCalcAndShow(); }
+}
+/* returns false when the text is not a usable date of birth */
+function dobApply(key, text){
+  const age = dobAge(text);
+  if(age === null) return false;
+  const iso = dobToISO(text), el = document.activeElement;
+  const typing = !!(el && el.classList && el.classList.contains('dob-input') && el.dataset.dob === key);
+  dobSet(key, iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4));
+  dobSetAge(key, age);
+  dobRefresh(key.split(':')[0]);
+  if(typing){   /* the rows were rebuilt: put the agent back in the same box */
+    const back = document.querySelector('.dob-input[data-dob="' + key + '"]');
+    if(back){ back.focus(); try{ back.setSelectionRange(back.value.length, back.value.length); }catch(e){} }
+  }
+  return true;
+}
+function dobFormat(v){
+  v = v.replace(/^(\d)[\/\-. ]/, (m, d) => '0' + d + '/').replace(/^(\d\d[\/\-. ])(\d)[\/\-. ]/, (m, a, d) => a + '0' + d + '/').replace(/\D/g, '');
+  return v.length >= 5 ? v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4, 8) : v.length >= 3 ? v.slice(0, 2) + '/' + v.slice(2) : v;
+}
+function dobShowStart(){ document.querySelectorAll('.dob-start').forEach(e => { e.value = healthStart(); }); }
+/* the start date moved: every member with a date of birth is counted again */
+function dobStartChanged(iso){
+  healthStartISO = iso; dobShowStart();
+  let dropped = false;
+  const touched = {};
+  const each = (k, n) => { for(let i = 0; i < n; i++){ const key = k + ':' + i, t = dobGet(key); if(!t) continue;
+    const a = dobAge(t); touched[k[0]] = k;
+    if(a === null){ dobSet(key, ''); dropped = true; } else dobSetAge(key, a); } };
+  each('h', hState.members.length); each('y', yState.members.length); each('y1', yState.group1.length); each('y2', yState.group2.length); each('oh', ohPersonAges.length);
+  Object.keys(touched).forEach(c => dobRefresh(touched[c]));
+  if(dropped) toast('A date of birth after the policy start date was removed. Check that age.');
+}
+document.addEventListener('input', e => {
+  const el = e.target;
+  if(!el.classList || !el.classList.contains('dob-input')) return;
+  if(el.selectionStart === el.value.length) el.value = dobFormat(el.value);
+  if(el.value.length === 10) dobApply(el.dataset.dob, el.value);
+});
+document.addEventListener('change', e => {
+  const el = e.target, c = el.classList;
+  if(!c) return;
+  if(c.contains('dob-start')){
+    if(!el.value) dobStartChanged('');
+    else if(+el.value.slice(0, 4) >= 2000 && +el.value.slice(0, 4) <= 2100) dobStartChanged(el.value);   /* a year still being typed is not used */
+    return;
+  }
+  const cal = c.contains('dob-cal');
+  if(!cal && !c.contains('dob-input')) return;
+  if(cal && el.value && +el.value.slice(0, 4) < 1900) return;
+  const key = el.dataset.dob, p = el.value.split('-'), t = cal ? (el.value ? p[2] + '/' + p[1] + '/' + p[0] : '') : el.value.trim();
+  if(t && t === dobGet(key)) return;
+  if(t && dobApply(key, t)) return;
+  dobSet(key, '');
+  document.querySelectorAll('[data-dob="' + key + '"]').forEach(x => { x.value = ''; });
+  if(t) toast(dobToISO(t) ? 'Date of birth is after the policy start date, or over 120 years back. Age not changed.' : 'Not a valid date of birth. Enter it as DD/MM/YYYY. Age not changed.');
+});
+document.addEventListener('focusout', e => { if(e.target.classList && e.target.classList.contains('dob-start')) dobShowStart(); });
+document.querySelectorAll('.dob-start-row').forEach(r => {
+  r.innerHTML = '<label>Policy start date</label><input class="dob-start" type="date" aria-label="Policy start date" /><span style="font-size:11px;color:var(--mute)">Date of birth gives the age completed on this date</span>';
+});
+dobShowStart();
+
 // ── Render members ──
 function renderHMembers() {
   const list = document.getElementById('hMemberList');
@@ -18948,6 +19080,7 @@ function renderHMembers() {
         </select>
       </div>` : ''}
       <button class="member-remove" data-idx="${i}" title="Remove" ${hState.members.length === 1 ? 'disabled style="opacity:.3"' : ''}>&times;</button>
+      ${dobBoxHTML('h:' + i, 'member ' + (i + 1))}
     </div>`;
   }).join('');
 
@@ -18981,6 +19114,7 @@ function renderHMembers() {
       hState.members[idx].age = (_raw === '')
         ? null
         : Math.max(0, Math.min(99, parseInt(_raw, 10) || 0));
+      dobAgeTyped('h:' + idx, hState.members[idx].age);
     };
     /* While the agent is still in this box: keep the badges and the entry-age row in step, and put
        the caret back, because renderHMembers() replaces the whole list. */
@@ -19802,6 +19936,7 @@ function renderYecSiChips() {
 // ── Render members (generic for any list) ──
 function renderYecMembersInto(targetId, list, opts = {}) {
   const wrap = document.getElementById(targetId);
+  const dobK = targetId === 'yecF1List' ? 'y1' : targetId === 'yecF2List' ? 'y2' : 'y';
   // Identify eldest and second eldest by age (for label badging)
   const sorted = [...list].map((m, i) => ({ ...m, origIdx: i })).sort((a, b) => b.age - a.age);
   const eldestOrigIdx = sorted[0]?.origIdx ?? 0;
@@ -19821,6 +19956,7 @@ function renderYecMembersInto(targetId, list, opts = {}) {
         ${m.age < 18 ? '<span style="font-size:10px;font-weight:700;color:#7c5800;background:#fff3e0;padding:2px 7px;border-radius:999px">Child</span>' : ''}
       </div>
       <button class="member-remove" data-yec-idx="${i}" title="Remove" ${list.length === 1 ? 'disabled style="opacity:.3"' : ''}>&times;</button>
+      ${dobBoxHTML(dobK + ':' + i, 'member ' + (i + 1))}
     </div>`;
   }).join('');
 
@@ -19829,6 +19965,7 @@ function renderYecMembersInto(targetId, list, opts = {}) {
       const idx = parseInt(input.dataset.yecIdx);
       const newAge = Math.max(0, Math.min(99, parseInt(input.value) || 0));
       if (opts.list) opts.list[idx].age = newAge;
+      dobAgeTyped(dobK + ':' + idx, newAge);
       opts.onChange && opts.onChange();
     });
   });
@@ -25704,7 +25841,7 @@ function ohRenderPersons(){
   const box = document.getElementById('ohPersons');
   if(!box) return;
   box.innerHTML = ohPersonAges.map((a,i) =>
-    '<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">'
+    '<div style="margin-bottom:12px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">'
     + '<span style="min-width:74px;font-size:12px;font-weight:600;color:var(--ink-soft)">' + ((i===0 && $('ohProduct') && $('ohProduct').value==='BSP') ? 'Proposer' : 'Person ' + (i+1)) + '</span>'
     + '<input type="number" inputmode="numeric" min="0" max="120" value="' + a + '" placeholder="Age"'
     + ' oninput="ohSetPersonAge(' + i + ', this.value)"'
@@ -25713,24 +25850,25 @@ function ohRenderPersons(){
         ? '<button type="button" onclick="ohRemovePerson(' + i + ')" title="Remove"'
           + ' style="width:32px;height:32px;flex:none;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:#b91c1c;font-size:16px;line-height:1;cursor:pointer">&times;</button>'
         : '')
-    + '</div>').join('');
+    + '</div>' + dobBoxHTML('oh:' + i, 'person ' + (i + 1)) + '</div>').join('');
   const h = document.getElementById('ohAges');
   if(h) h.value = ohPersonAges.join(',');
 }
 function ohSetPersonAge(i, v){
   const n = parseInt(v, 10);
   ohPersonAges[i] = isNaN(n) ? '' : n;               // no re-render: keeps focus
+  dobAgeTyped('oh:' + i, ohPersonAges[i]);
   const h = document.getElementById('ohAges');
   if(h) h.value = ohPersonAges.filter(x => x !== '').join(',');
   ohCalc();
 }
 function ohAddPerson(){
   if(ohPersonAges.length >= 15) return;
-  ohPersonAges.push(30); ohRenderPersons(); ohCalc();
+  ohPersonAges.push(30); ohPersonDobs[ohPersonAges.length - 1] = ''; ohRenderPersons(); ohCalc();
 }
 function ohRemovePerson(i){
   if(ohPersonAges.length <= 1) return;
-  ohPersonAges.splice(i, 1); ohRenderPersons(); ohCalc();
+  ohPersonAges.splice(i, 1); ohPersonDobs.splice(i, 1); ohRenderPersons(); ohCalc();
 }
 
 
@@ -25747,7 +25885,7 @@ function ohSharePDF(){
   OICIMG.shareFile(blob, fname, 'Health Insurance Quote', 'Oriental Insurance health quote' + (agentSig() ? ' \u2014 ' + agentSig() : ''));
 }
 function ohNewQuote(){
-  ohPersonAges = [42]; const ag = document.getElementById('ohAges'); if(ag) ag.value = '42';
+  ohPersonAges = [42]; ohPersonDobs = ['']; dobStartChanged(''); const ag = document.getElementById('ohAges'); if(ag) ag.value = '42';
   if(typeof ohRenderPersons === 'function') ohRenderPersons();
   ['ohPA','ohTPA','ohOnline','ohEntryLoad','ohStuRoom','ohStuLoyalty','ohStuStaff','ohStuPortal','omiStaff','omiDigital','omiHFF','ohRemoveCoPay','grpMat','grpNoCashless'].forEach(function(id){ const e = document.getElementById(id); if(e) e.checked = false; });
   ['ohCoPay','ohRestore','ohWaiver','ohLHSB','grpSize','grpClaims'].forEach(function(id){ const e = document.getElementById(id); if(e) e.value = '0'; });
@@ -30360,6 +30498,19 @@ window.FIRE_VERIFIED = [
                 const chunk = onChange.slice(0, onChange.indexOf('member-entry-age-input'));
                 return [/addEventListener\('input'/.test(chunk), !/addEventListener\('change'[\s\S]{0,400}renderHMembers\(\)/.test(chunk),
                         /setSelectionRange/.test(String(hRenderMembersKeepingFocus))].join('/'); } },
+  { label:'Health (v230): a date of birth gives the years completed on the policy start date - 45 years 364 days is 45, the birthday itself is 46, 29 February completes on 1 March; a date after the start date, 31 February and a two-digit year give no age', expect:'45/46/17/18/0/null/null/null',
+    check:()=>[dobAge('29/12/1980','2026-12-28'), dobAge('28/12/1980','2026-12-28'), dobAge('29/02/2008','2026-02-28'), dobAge('29/02/2008','2026-03-01'),
+               dobAge('28/12/2026','2026-12-28'), dobAge('29/12/2026','2026-12-28'), dobAge('31/02/1990','2026-12-28'), dobAge('01/01/85','2026-12-28')].map(String).join('/') },
+  { label:'Health (v230): the date of birth box is on every member row of Sampoorna Suraksha, Youth Eco Care (both floaters too) and the other health products, fills the age there, and a different typed age clears it', expect:'60/60/60/60/60|cleared',
+    check:()=>{ const keep = JSON.stringify([hState.members, yState.members, yState.group1, yState.group2, ohPersonAges, ohPersonDobs]), st = healthStartISO, foc = document.activeElement, o = [];
+                const cards = ['hResultCard','yecResultCard'].map(id => [document.getElementById(id), document.getElementById(id).style.display]);
+                try{ healthStartISO = '2026-12-28';
+                  ['h:0','y:0','y1:0','y2:0','oh:0'].forEach(k => { const c = k.split(':')[0]; dobApply(k, '01/01/1966');
+                    o.push(dobList(c) ? dobList(c)[0].age : ohPersonAges[0]); });
+                  const a = document.querySelector('#hMemberList .member-age-input[data-idx="0"]'); a.value = '61'; a.dispatchEvent(new Event('input', { bubbles:true }));
+                  return o.join('/') + '|' + (dobGet('h:0') === '' && document.querySelector('#hMemberList .dob-input').value === '' ? 'cleared' : 'kept');
+                } finally { const k = JSON.parse(keep); hState.members = k[0]; yState.members = k[1]; yState.group1 = k[2]; yState.group2 = k[3]; ohPersonAges = k[4]; ohPersonDobs = k[5];
+                  healthStartISO = st; ['h','y','oh'].forEach(dobRefresh); cards.forEach(c => { c[0].style.display = c[1]; }); if(foc && foc.focus) foc.focus(); } } },
   { label:'Health (v202): typing 45 in the eldest member\'s age stays 45 - the first digit makes another member the eldest and rebuilds the list, and the caret comes back after the 4 (a number box could not report it, so a phone put it in front and 45 went in as 54)', expect:'text/4/1/45/45',
     check:()=>{ const keep = JSON.parse(JSON.stringify(hState.members)), keepShape = _hShape, keepFocus = document.activeElement;
                 try{
@@ -30953,7 +31104,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v229 · Legal liability to occupants / pillion is mandatory on private cars and two-wheelers</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v230 · Date of birth beside age on every health policy</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
