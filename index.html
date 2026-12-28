@@ -1120,6 +1120,8 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
 .dob-box .dob-cal::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
 .dob-start-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
 .dob-start-row .dob-start{width:160px;flex:none;padding:8px 10px;min-height:auto}
+#sectionPaps .dob-start-row{margin:0 0 12px}
+#psMembers .dob-box{margin-top:8px}
 .member-remove{background:none;border:none;color:var(--mute);cursor:pointer;font-size:20px;line-height:1;padding:4px 8px;border-radius:8px;transition:all .15s}
 .member-remove:hover{background:rgba(179,38,30,.08);color:var(--danger)}
 .add-member-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:12px;border:1.5px dashed var(--border-strong);border-radius:var(--radius-sm);background:transparent;font-family:inherit;font-size:13px;font-weight:700;color:var(--accent-dark);cursor:pointer;transition:all .18s;min-height:48px;letter-spacing:.01em}
@@ -6774,6 +6776,7 @@ window.CAR={newQuote,shareImage,setMode,updateSplitTotal,onPeriodChange,onCARSea
 
     <div class="card">
       <div class="section-label">Insured Persons <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--mute)">&mdash; maximum 10 including the proposer, entry age 18 to 70 (children from 90 days)</span></div>
+      <div class="dob-start-row"></div>
       <div id="psMembers"></div>
       <button class="add-member-btn" id="psAddMember" type="button" style="margin-top:10px">+ Add insured person</button>
       <div class="info-banner show" id="psFlags" style="display:none"></div>
@@ -7348,7 +7351,12 @@ function psChecks(inp, q){
     if((m.rel === 'son' || m.rel === 'daughter') && m.age > 25) w.push(who + ': a dependent child can be covered only up to 18 years, or 25 years while a full-time student.');
     /* guideline 2(iv): the 19 to 25 band is conditional, and the tool has no field for either condition */
     else if((m.rel === 'son' || m.rel === 'daughter') && m.age > 18) w.push(who + ': a child over 18 can be covered only up to 25 while an unmarried full-time student at an accredited institution of higher learning. Confirm both before issuing.');
-    if((m.rel === 'son' || m.rel === 'daughter') && m.age === 0) w.push(who + ': a child must be at least 90 days old at entry. Confirm the date of birth.');
+    if((m.rel === 'son' || m.rel === 'daughter') && m.age === 0){
+      /* v231: with a date of birth the 90 days are counted to the policy start date */
+      const born = m.dob ? dobToISO(m.dob) : '', days = born ? Math.round((Date.parse(healthStart()) - Date.parse(born)) / 864e5) : -1;
+      if(days < 0) w.push(who + ': a child must be at least 90 days old at entry. Confirm the date of birth.');
+      else if(days < 90) w.push(who + ': ' + days + ' days old on the policy start date. A child must be at least 90 days old at entry.');
+    }
     /* guideline 3 ii): children, parents and parents-in-law must be financially dependent */
     if(r.dep && m.rel !== 'spouse' && m.earning) w.push(who + ': a ' + r.n.toLowerCase() + ' must be financially dependent on the proposer, so cannot be covered as an earning member.');
     if(r.dep && m.rel !== 'spouse' && csiSelf && m.csi > floorLakh(csiSelf * r.cap)) w.push(who + ': CSI ' + siLabel(m.csi) + ' is above 25% of the proposer CSI (' + siLabel(floorLakh(csiSelf * r.cap)) + ').');
@@ -7542,7 +7550,8 @@ function renderMembers(){
         '<div class="field"><label class="lbl">Name <span style="font-weight:400;color:var(--mute);text-transform:none;letter-spacing:0">(optional)</span></label><input type="text" class="ps-name" data-id="' + m.id + '" value="' + String(m.name || '').replace(/"/g, '&quot;') + '" placeholder="' + r.n + '" /></div>' +
       '</div>' +
       '<div class="field-row">' +
-        '<div class="field"><label class="lbl">Age</label><input type="number" class="ps-age" data-id="' + m.id + '" value="' + m.age + '" min="0" max="99" inputmode="numeric" /></div>' +
+        '<div class="field"><label class="lbl">Age</label><input type="number" class="ps-age" data-id="' + m.id + '" value="' + m.age + '" min="0" max="99" inputmode="numeric" />' +
+          (typeof dobBoxHTML === 'function' ? dobBoxHTML('ps:' + i, i === 0 ? 'Proposer' : 'Member ' + (i + 1)) : '') + '</div>' +   /* v231 */
         /* the class is set by the occupation box below; kept short so it never clips, and
            editable so the agent can always overrule the match */
         '<div class="field"><label class="lbl">Risk category</label><select class="ps-risk" data-id="' + m.id + '">' +
@@ -7588,7 +7597,7 @@ function renderMembers(){
   host.querySelectorAll('.ps-name').forEach(el => el.addEventListener('input', () => { byId(el.dataset.id).name = el.value; }));
   host.querySelectorAll('.ps-ncd').forEach(el => el.addEventListener('change', () => { byId(el.dataset.id).ncd = parseFloat(el.value) || 0; scheduleAutoCalcPaps(); }));
   host.querySelectorAll('.ps-inc').forEach(el => el.addEventListener('input', () => { byId(el.dataset.id).income = parseFloat(el.value) || 0; scheduleAutoCalcPaps(); }));
-  host.querySelectorAll('.ps-age').forEach(el => el.addEventListener('input', () => { byId(el.dataset.id).age = parseInt(el.value, 10) || 0; }));
+  host.querySelectorAll('.ps-age').forEach(el => el.addEventListener('input', () => { const m = byId(el.dataset.id); m.age = parseInt(el.value, 10) || 0; dobAgeTyped('ps:' + members.indexOf(m), m.age); }));
   host.querySelectorAll('.ps-risk').forEach(el => el.addEventListener('change', () => { byId(el.dataset.id).risk = el.value; renderMembers(); }));
   host.querySelectorAll('.ps-occ').forEach(el => {
     const box = el.parentElement.querySelector('.ps-occ-hits');
@@ -7751,6 +7760,7 @@ function newQuote(){
   members = []; seq = 0; lastQuote = null;
   $('psResultCard').style.display = 'none'; $('psFlags').style.display = 'none';
   addMember();
+  dobStartChanged('');
 }
 
 /* ── PDF ───────────────────────────────────────────────────────────────── */
@@ -8251,7 +8261,7 @@ addMember();
 
 window.PAPS = { compute: psCompute, checks: psChecks, calculate, buildPDF, generatePDF, newQuote, addMember,
                 VERIFIED: PAPS_VERIFIED, COVER: PAPS_COVER_DATA, CSI: PS_CSI, TTD_SI: PS_TTD_SI, OPT: PS_OPT,
-                get members(){ return members; }, get plan(){ return psPlan; }, set plan(v){ psPlan = v; },
+                get members(){ return members; }, render: renderMembers, get plan(){ return psPlan; }, set plan(v){ psPlan = v; },
                 get lastQuote(){ return lastQuote; } };
 })();
 </script>
@@ -18924,7 +18934,8 @@ function hRenderMembersKeepingFocus(){
 /* v230: date of birth beside every health age box. A date of birth fills the age with the years
    completed on the policy start date, which is how the health documents count age (45 years 364 days
    is 45). A typed age still works and clears a date of birth that no longer agrees with it. A member
-   is named by a key: h:0 Sampoorna, y:0 Youth Eco Care, y1:0 / y2:0 its two floaters, oh:0 the rest. */
+   is named by a key: h:0 Sampoorna, y:0 Youth Eco Care, y1:0 / y2:0 its two floaters, ps:0 PA Parivaar
+   (v231), oh:0 the rest. */
 let healthStartISO = '';          /* '' = today */
 let ohPersonDobs = [''];
 function healthStart(){
@@ -18946,7 +18957,7 @@ function dobAge(text, onISO){
   const a = +on.slice(0, 4) - +b.slice(0, 4) - (on.slice(5) < b.slice(5) ? 1 : 0);
   return a > 120 ? null : a;
 }
-function dobList(k){ return k === 'h' ? hState.members : k === 'y' ? yState.members : k === 'y1' ? yState.group1 : k === 'y2' ? yState.group2 : null; }
+function dobList(k){ return k === 'h' ? hState.members : k === 'y' ? yState.members : k === 'y1' ? yState.group1 : k === 'y2' ? yState.group2 : k === 'ps' ? PAPS.members : null; }
 function dobGet(key){
   const p = key.split(':'), l = dobList(p[0]);
   return (l ? (l[p[1]] || {}).dob : ohPersonDobs[p[1]]) || '';
@@ -18977,6 +18988,7 @@ function dobBoxHTML(key, name){
 function dobRefresh(k){
   if(k === 'h'){ renderHMembers(); _hShape = hMemberShape(); updateHPaRows(); updateRiskBadge(); hCalcAndShow(); }
   else if(k === 'oh'){ ohRenderPersons(); ohCalc(); }
+  else if(k === 'ps') PAPS.render();
   else { renderYecAll(); updateYecFamDisc(); yecCalcAndShow(); }
 }
 /* returns false when the text is not a usable date of birth */
@@ -19007,7 +19019,7 @@ function dobStartChanged(iso){
   const each = (k, n) => { for(let i = 0; i < n; i++){ const key = k + ':' + i, t = dobGet(key); if(!t) continue;
     const a = dobAge(t); touched[k[0]] = k;
     if(a === null){ dobSet(key, ''); dropped = true; } else dobSetAge(key, a); } };
-  each('h', hState.members.length); each('y', yState.members.length); each('y1', yState.group1.length); each('y2', yState.group2.length); each('oh', ohPersonAges.length);
+  each('h', hState.members.length); each('y', yState.members.length); each('y1', yState.group1.length); each('y2', yState.group2.length); each('ps', PAPS.members.length); each('oh', ohPersonAges.length);
   Object.keys(touched).forEach(c => dobRefresh(touched[c]));
   if(dropped) toast('A date of birth after the policy start date was removed. Check that age.');
 }
@@ -19040,6 +19052,7 @@ document.querySelectorAll('.dob-start-row').forEach(r => {
   r.innerHTML = '<label>Policy start date</label><input class="dob-start" type="date" aria-label="Policy start date" /><span style="font-size:11px;color:var(--mute)">Date of birth gives the age completed on this date</span>';
 });
 dobShowStart();
+PAPS.render();   /* its first card was drawn before this code loaded */
 
 // ── Render members ──
 function renderHMembers() {
@@ -30511,6 +30524,21 @@ window.FIRE_VERIFIED = [
                   return o.join('/') + '|' + (dobGet('h:0') === '' && document.querySelector('#hMemberList .dob-input').value === '' ? 'cleared' : 'kept');
                 } finally { const k = JSON.parse(keep); hState.members = k[0]; yState.members = k[1]; yState.group1 = k[2]; yState.group2 = k[3]; ohPersonAges = k[4]; ohPersonDobs = k[5];
                   healthStartISO = st; ['h','y','oh'].forEach(dobRefresh); cards.forEach(c => { c[0].style.display = c[1]; }); if(foc && foc.focus) foc.focus(); } } },
+  { label:'PA Parivaar (v231): the date of birth box fills the age, stays with its own person when the card above is removed, clears when another age is typed, and counts the 90 days of a new-born child to the policy start date', expect:'70/71|10|cleared|89 days/none',
+    check:()=>{ const M = PAPS.members, keep = M.slice(), age = keep.map(m => m.age), dob = keep.map(m => m.dob), st = healthStartISO, foc = document.activeElement;
+                const card = document.getElementById('psResultCard'), disp = card.style.display;
+                const kid = Object.assign({}, keep[0], { id: 90002, rel:'son', name:'', cov:{}, dob:'', age:5 });
+                const warn = () => { const inp = { plan:'P', term:1, monthlyIncome:0, members:[M[0], M[1]] }, w = PAPS.checks(inp, PAPS.compute(inp)).filter(t => /90 days/.test(t)); return w.length ? (w[0].match(/\d+ days old on/) || ['?'])[0].replace(' old on', '') : 'none'; };
+                try{ healthStartISO = '2026-12-28';
+                  M.length = 0; M.push(keep[0], Object.assign({}, kid, { id: 90001 }), kid);
+                  dobApply('ps:0', '29/12/1955'); const a = M[0].age; dobStartChanged('2026-12-29'); const b = M[0].age; dobStartChanged('2026-12-28');
+                  dobApply('ps:2', '01/01/2016'); M.splice(1, 1); PAPS.render();
+                  const moved = dobGet('ps:1') === '01/01/2016' && document.querySelectorAll('#psMembers .dob-input')[1].value === '01/01/2016' ? M[1].age : 'lost';
+                  const e = document.querySelectorAll('#psMembers .ps-age')[1]; e.value = '12'; e.dispatchEvent(new Event('input', { bubbles:true }));
+                  const cleared = dobGet('ps:1') === '' && document.querySelectorAll('#psMembers .dob-input')[1].value === '' ? 'cleared' : 'kept';
+                  dobApply('ps:1', '30/09/2026'); const w1 = warn(); dobApply('ps:1', '29/09/2026');
+                  return a + '/' + b + '|' + moved + '|' + cleared + '|' + w1 + '/' + warn();
+                } finally { M.length = 0; keep.forEach((m, i) => { m.age = age[i]; m.dob = dob[i]; M.push(m); }); healthStartISO = st; dobShowStart(); PAPS.render(); card.style.display = disp; if(foc && foc.focus) foc.focus(); } } },
   { label:'Health (v202): typing 45 in the eldest member\'s age stays 45 - the first digit makes another member the eldest and rebuilds the list, and the caret comes back after the 4 (a number box could not report it, so a phone put it in front and 45 went in as 54)', expect:'text/4/1/45/45',
     check:()=>{ const keep = JSON.parse(JSON.stringify(hState.members)), keepShape = _hShape, keepFocus = document.activeElement;
                 try{
@@ -31104,7 +31132,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v230 · Date of birth beside age on every health policy</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v231 · Date of birth beside age on PA Parivaar too</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
