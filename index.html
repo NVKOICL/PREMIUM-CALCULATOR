@@ -10315,24 +10315,23 @@ const RATES = {
     llNFPPPerEmp: { commercial:75, pccv:75, misc:75 }, // GCCV/PCCV/Misc: Rs. 75 per Non-Fare-Paying-Person
     paUnnamedPerLakh: 50,
     /* Section II of the four-layer structure (15-12-2026), per seat including the driver, before GST.
-       v224: Head Office mail of 14-12-2026 "applicable rates for the newly introduced sections" (sent on by the Regional Office 15-12-2026):
-       two-wheeler Rs.125 for 1 year and Rs.674 for 5 years, private car Rs.50 for 1 year and Rs.156 for 3 years. It replaces the indicative
-       figures of the FSD V1.1 of 08-12-2026 used in v220 (two-wheeler 50 / 226, private car 3 years 144).
-       INLIAS agrees where a sheet was seen: private car 1 year R/432702/31/2027/3087 (50 x 7 = 350), two-wheeler 5 years R/414890/31/2027/2870 (674 x 2 = 1,348). */
-    sec2PerPerson: { privateCar:50, twoWheeler:125 },
-    sec2LongTerm:  { privateCar:{ 3:156 }, twoWheeler:{ 5:674 } },          /* per seat for the whole term */
-    paUnLongTerm:  { privateCar:{ 3:0.00035 }, twoWheeler:{ 5:0.0009 } },   /* Rs.35 / Rs.90 per lakh per seat for the term */
-    paUnnamedMinSI:   { privateCar:200000, twoWheeler:200000 },             /* v220: Section III(ii) runs from Rs.2 lakh to Rs.15 lakh; other classes start at Rs.1 lakh */
-    paUnnamedMaxSI:   { privateCar:1500000, commercial:200000, pccv:200000, twoWheeler:1500000, twoWheelerHire:200000, misc:200000 },
+       v232: OICL rate tables for two-wheelers and private cars supplied 30-12-2026 (no date or circular number on them): two-wheeler Rs.150 a year
+       and Rs.750 for 5 years, private car Rs.50 a year and Rs.150 for 3 years; PA per Rs.1 lakh per seat Rs.70 / Rs.350 and Rs.50 / Rs.150, sum insured
+       Rs.1 lakh to Rs.2 lakh only. They replace the Head Office mail of 14-12-2026 (two-wheeler 125 / 674, car 50 / 156; PA 20 / 90 and 12 / 35, Rs.2 to 15 lakh). */
+    sec2PerPerson: { privateCar:50, twoWheeler:150 },
+    sec2LongTerm:  { privateCar:{ 3:150 }, twoWheeler:{ 5:750 } },          /* per seat for the whole term */
+    paUnLongTerm:  { privateCar:{ 3:0.0015 }, twoWheeler:{ 5:0.0035 } },   /* Rs.150 / Rs.350 per lakh per seat for the term */
+    paUnnamedMinSI:   {},             /* v232: every class starts at Rs.1 lakh */
+    paUnnamedMaxSI:   { privateCar:200000, commercial:200000, pccv:200000, twoWheeler:200000, twoWheelerHire:200000, misc:200000 },
     // Per-SI rates (decimal of SI). 2W for hire = Rs. 0.70 per mille (Rs. 70 per Rs. 1L) per Excel sheet (P5 = 0.7×SI/1000).
     // PA for Un-named Persons — the tariff prints these as "%o" (per MILLE, i.e.
     // per Rs.1,000 of SI), NOT per cent: 2-Wheeler 0.70%o, Private Car 0.50%o,
     // GCV / PCCV / Misc 0.60%o.  pccv was coded 0.006 = 0.60 PER CENT, ten times
     // the tariff; commercial had no entry at all and fell through to the
     // Rs.50-per-lakh default (0.50%o) instead of 0.60%o.
-    paUnnamedRate:    { privateCar:0.00012,   /* v219: occupants' PA, Section III(ii): INLIAS R/432702/31/2027/3087 charges Rs.12 per lakh (7 x Rs.2 lakh = 168); was 0.50 per mille */
+    paUnnamedRate:    { privateCar:0.0005,   /* v232: Rs.50 per lakh per seat; was Rs.12 */
                         commercial:0.0006, pccv:0.0006,
-                        twoWheeler:0.0002,   /* v220: Rs.20 per lakh per seat, FSD V1.1; was 0.70 per mille */ twoWheelerHire:0.0007, misc:0.0006 },
+                        twoWheeler:0.0007,   /* v232: Rs.70 per lakh per seat; was Rs.20 */ twoWheelerHire:0.0007, misc:0.0006 },
     // ── TPPD restriction to statutory Rs. 6,000 — premium CREDIT on TP (Excel sheets) ──
     //   2W: −Rs. 50 (1yr) / −Rs. 350 (5yr bundled) · Pvt Car: −Rs. 100 (1yr) / −Rs. 300 (3yr bundled)
     //   GCCV: −Rs. 200 (when TPPD limited instead of Rs. 7.5L)
@@ -13139,7 +13138,7 @@ function syncFourLayerRows(){
   set('cpaRowTitle', on ? 'Section III(i) \u2014 PA Cover for Owner-Insured' : 'Compulsory PA to Owner-Driver');
   set('cpaRowHint', on ? 'Rs. 15 lakh, mandatory. Off only if the owner already has PA cover or the vehicle is owned by a company / firm' : 'Mandatory. Off only if the owner already has PA cover or the vehicle is owned by a company / firm');
   set('paUnRowTitle', on ? 'Section III(ii) \u2014 PA Cover for ' + who : 'PA for Un-named Persons');
-  set('paUnRowHint', on ? 'Optional. Rs. ' + Math.round(RATES.optional.paUnnamedRate[vt] * 100000) + ' per Rs. 1 lakh a year on every seat incl. driver, Rs. 2 lakh to Rs. 15 lakh per person' : 'Rs. 60 per Rs. 1 Lakh SI per person. Max Rs. 2 Lakh.');
+  set('paUnRowHint', on ? 'Optional. Rs. ' + Math.round(RATES.optional.paUnnamedRate[vt] * 100000) + ' per Rs. 1 lakh a year on every seat incl. driver, Rs. 1 lakh or Rs. 2 lakh per person' : 'Rs. 60 per Rs. 1 Lakh SI per person. Max Rs. 2 Lakh.');
   set('paUnPaxLbl', on ? 'Persons' : 'Passengers');
   set('paUnTermLbl', on ? 'PA for ' + who + ' (Section III ii)' : 'PA Unnamed');
   set('llTermLbl', on ? 'Legal Liability to ' + who + ' (Section II)' : 'LL Paid Driver');
@@ -14237,6 +14236,12 @@ window.motorRatesProbe = {
                                   return e ? e.rate : null; }
 };
 window.paUnnamedMaxSIFor = paUnnamedMaxSIFor;
+/* self-test only: runs f at the occupant rates of the Head Office mail of 14-12-2026, which the two INLIAS sheets on file were issued under */
+function _stSec14Dec(f){
+  const o = RATES.optional, k = { sec2PerPerson:o.sec2PerPerson, sec2LongTerm:o.sec2LongTerm, paUnLongTerm:o.paUnLongTerm, paUnnamedRate:o.paUnnamedRate };
+  try{ Object.assign(o, { sec2PerPerson:{ privateCar:50, twoWheeler:125 }, sec2LongTerm:{ privateCar:{ 3:156 }, twoWheeler:{ 5:674 } }, paUnLongTerm:{ privateCar:{ 3:0.00035 }, twoWheeler:{ 5:0.0009 } }, paUnnamedRate:{ ...o.paUnnamedRate, privateCar:0.00012, twoWheeler:0.0002 } }); return f(); }
+  finally{ Object.assign(o, k); }
+}
 /* rate for the whole term: the published long-term rate where there is one, else the yearly rate x years */
 function paUnRateFor(vehicleType, years){
   const y = years || 1, o = RATES.optional;
@@ -24769,12 +24774,12 @@ const VERIFIED_CASES = [
                 document.querySelectorAll('*').forEach(e => { for(const a of e.attributes) if(a.value.includes('\u20b9')) n++; });
                 const pre = [...new Set([...document.querySelectorAll('[data-prefix]')].map(e => e.dataset.prefix))].join(',');
                 return (m ? m[0] : txt.slice(0, 60)) + '|' + n + '|' + pre; } },
-  { label:'v216 four-layer structure (Head Office circular 14-12-2026): private car, 5 seats, Section II 5 x Rs.50 = 250, owner PA 320, occupants PA 5 x Rs.2 lakh x Rs.12 = 120 (v219, INLIAS), on a Liability Only policy too; two-wheeler (v224, Head Office mail 14-12-2026) 2 seats x Rs.125 = 250, a typed rate of 60 gives 120, PA 2 x Rs.2 lakh x Rs.20 = 80; a goods carrier keeps LL to paid driver Rs.50; the PDF prints Sections I to IV and their totals add up to the net premium; add-on pages call own damage Section IV', expect:'250/320/120|250/320/120|250/360/80|120/360/80|LL 50|4/4/0|true|damage under Section IV and Section II',
+  { label:'v216 four-layer structure (Head Office circular 14-12-2026): private car, 5 seats, Section II 5 x Rs.50 = 250, owner PA 320, occupants PA 5 x Rs.2 lakh x Rs.50 = 500 (v232), on a Liability Only policy too; two-wheeler 2 seats x Rs.150 = 300, a typed rate of 60 gives 120, PA 2 x Rs.2 lakh x Rs.70 = 280 (v232); a goods carrier keeps LL to paid driver Rs.50; the PDF prints Sections I to IV and their totals add up to the net premium; add-on pages call own damage Section IV', expect:'250/320/500|250/320/500|300/360/280|120/360/280|LL 50|4/4/0|true|damage under Section IV and Section II',
     check:()=>{ const run = (c, n, f) => { window._stRun(c); if(f) f(); window.calculate(true); const q = state.lastQuote, a = k => (q.extras.items.find(i => i.sec === k) || {}).amount; return n(q, a); };
                 const all = () => { state.switches.llDrv = true; state.switches.paUn = true; };
                 const car = pt => run(['privateCar','s2','B',2,600000,'petrol',pt,2,0,0,0,0], (q, a) => [a('II'), a('IIIi'), a('IIIii')].join('/'), () => { all(); $('paUnPax').value = '5'; state.paUnSI = 200000; });
                 const o = [car('comprehensive')]; const qc = state.lastQuote; o.push(car('thirdParty'));
-                const tw = rate => run(['twoWheeler','s2','B',2,60000,'petrol','comprehensive',2,0,0,0,0], (q, a) => [a('II'), a('IIIi'), a('IIIii')].join('/'), () => { all(); $('paUnPax').value = '2'; $('occRate').value = rate; });
+                const tw = rate => run(['twoWheeler','s2','B',2,60000,'petrol','comprehensive',2,0,0,0,0], (q, a) => [a('II'), a('IIIi'), a('IIIii')].join('/'), () => { all(); $('paUnPax').value = '2'; state.paUnSI = 200000; $('occRate').value = rate; });
                 o.push(tw(''), tw('60')); $('occRate').value = ''; clearErrors();
                 o.push(run(['commercial','s1','B',2,600000,'diesel','comprehensive',2,0,0,0,1], q => 'LL ' + (q.extras.items.find(i => /^LL to Paid Driver/.test(i.name)) || {}).amount, () => { state.switches.llDrv = true; }));
                 $('paUnPax').value = '1';
@@ -24796,8 +24801,8 @@ const VERIFIED_CASES = [
                   return run(false) + '|' + run(true);
                 } finally { state.switches.geoExt = false; state.switches.llDrv = false; $('emiAmtInput').value = keep.emi; state.emiTenure = keep.ten; $('llGccvCount').value = keep.ll; $('geoExtOD').value = keep.gO; $('geoExtTP').value = keep.gT;
                             _sipManualOverride = false; _nilDepManual = false; state.nilDepDiscount = 0; document.querySelectorAll('#addonsGrid input[data-addon]').forEach(i => { i.checked = false; }); } } },
-  { label:'v224 INLIAS R/414890/31/2027/2870, new two-wheeler, bundled 5 years, 151-350 cc, zone A, IDV 1,83,591, OD discount 85%, Nil Depreciation 734 less 40% = 440: own damage 494, third party 7,365, owner PA 1,607, pillion PA 2 x Rs.2 lakh x Rs.90 = 360, pillion liability 2 x 674 = 1,348, net 11,614, total 13,704', expect:'494/440/7365/1607/360/1348/11614/13704',
-    check:()=>{ const si = state.paUnSI, px = $('paUnPax').value, nd = document.querySelector('#addonsGrid input[data-addon="nilDep"]'), ndW = nd && nd.checked, r = document.querySelector('#addonsGrid input[data-addon="rsa"]'), rw = r && r.checked;
+  { label:'v224 INLIAS R/414890/31/2027/2870, new two-wheeler, bundled 5 years, 151-350 cc, zone A, IDV 1,83,591, OD discount 85%, Nil Depreciation 734 less 40% = 440: own damage 494, third party 7,365, owner PA 1,607, pillion PA 2 x Rs.2 lakh x Rs.90 = 360, pillion liability 2 x 674 = 1,348, net 11,614, total 13,704 (at the occupant rates of 14-12-2026, before v232)', expect:'494/440/7365/1607/360/1348/11614/13704',
+    check:()=>_stSec14Dec(()=>{ const si = state.paUnSI, px = $('paUnPax').value, nd = document.querySelector('#addonsGrid input[data-addon="nilDep"]'), ndW = nd && nd.checked, r = document.querySelector('#addonsGrid input[data-addon="rsa"]'), rw = r && r.checked;
                 try{ window._stRun(['twoWheeler','s3','A',0,183591,'petrol','comprehensive',0,0,0,0,0]);
                   $('regDate').value = '2026-12-17'; $('incDate').value = '2026-12-17'; state.policyTerm = '5yr'; state.cpaTerm = state.paUnTerm = state.llTerm = '5yr';
                   state.switches.cpa = state.switches.llDrv = state.switches.paUn = true; $('paUnPax').value = '2'; state.paUnSI = 200000;
@@ -24805,16 +24810,16 @@ const VERIFIED_CASES = [
                   window.calculate(true);
                   const q = state.lastQuote, a = k => (q.extras.items.find(i => i.sec === k) || {}).amount, n = q.addons.items.find(i => /Nil Dep/i.test(i.name)) || {};
                   return [Math.round(q.netOD), n.amount, Math.round(q.tpBase), a('IIIi'), a('IIIii'), a('II'), Math.round(q.subtotal), Math.round(q.total)].join('/');
-                } finally { if(nd) nd.checked = ndW; if(r) r.checked = rw; state.paUnSI = si; $('paUnPax').value = px; state.cpaTerm = state.paUnTerm = state.llTerm = '1yr'; state.policyTerm = '1yr'; state.switches.llDrv = state.switches.paUn = false; state.nilDepDiscount = 0; _sipManualOverride = false; } } },
-  { label:'v219 INLIAS R/432702/31/2027/3087, private car, 7 seats, zone B, over 10 years, IDV 1,80,000, OD discount 75%, NCB 20%, RSA 100: own damage 1,234, third party 3,416, occupants liability 7 x 50 = 350, owner PA 320, occupants PA 7 x Rs.2 lakh x Rs.12 = 168, net 5,588, total 6,594', expect:'1234/3416/350/320/168/5588/6594',
-    check:()=>{ window._stRun(['privateCar','s2','B',12,180000,'diesel','comprehensive',0,0,0,0,0]);
+                } finally { if(nd) nd.checked = ndW; if(r) r.checked = rw; state.paUnSI = si; $('paUnPax').value = px; state.cpaTerm = state.paUnTerm = state.llTerm = '1yr'; state.policyTerm = '1yr'; state.switches.llDrv = state.switches.paUn = false; state.nilDepDiscount = 0; _sipManualOverride = false; } }) },
+  { label:'v219 INLIAS R/432702/31/2027/3087, private car, 7 seats, zone B, over 10 years, IDV 1,80,000, OD discount 75%, NCB 20%, RSA 100: own damage 1,234, third party 3,416, occupants liability 7 x 50 = 350, owner PA 320, occupants PA 7 x Rs.2 lakh x Rs.12 = 168, net 5,588, total 6,594 (at the occupant rates of 14-12-2026, before v232)', expect:'1234/3416/350/320/168/5588/6594',
+    check:()=>_stSec14Dec(()=>{ window._stRun(['privateCar','s2','B',12,180000,'diesel','comprehensive',0,0,0,0,0]);
                 const c = $('seatCap').value, p = $('paUnPax').value, si = state.paUnSI;
                 try{ $('seatCap').value = '7'; $('paUnPax').value = '7'; state.paUnSI = 200000; state.switches.llDrv = true; state.switches.paUn = true; state.switches.cpa = true; state.ncbYears = 1; state.odDiscount = 75;
                   const r = document.querySelector('#addonsGrid input[data-addon="rsa"]'), rw = r && r.checked; if(r) r.checked = true;
                   window.calculate(true); if(r) r.checked = rw;
                   const q = state.lastQuote, a = k => (q.extras.items.find(i => i.sec === k) || {}).amount;
                   return [Math.round(q.netOD), Math.round(q.tpBase), a('II'), a('IIIi'), a('IIIii'), Math.round(q.subtotal), Math.round(q.total)].join('/');
-                } finally { $('seatCap').value = c; $('paUnPax').value = p; state.paUnSI = si; state.switches.llDrv = false; state.switches.paUn = false; } } },
+                } finally { $('seatCap').value = c; $('paUnPax').value = p; state.paUnSI = si; state.switches.llDrv = false; state.switches.paUn = false; } }) },
   { label:'v216 Owner PA is automatic on every class with a liability section (two-wheeler 360, others 320), every quick quote carries it with legal liability to occupants and without PA to un-named persons (v225), and switching it off needs a reason; a goods carrier never charges PA to un-named persons even if the switch is on', expect:'320/360/360/320/320/320|true|blocked/none|0',
     check:()=>{ const pa = q => (q.extras.items.find(i => i.sec === 'IIIi') || {}).amount || 'none', C = [['privateCar','s2','B',2,600000,'petrol','thirdParty',2,0,0,0,0],['twoWheeler','s2','B',2,60000,'petrol','thirdParty',2,0,0,0,0],['twoWheelerHire','s2','B',2,60000,'petrol','thirdParty',2,1,0,0,0],['pccv','taxi1000to1500','B',2,600000,'petrol','thirdParty',2,4,0,0,0],['commercial','s1','B',2,600000,'diesel','thirdParty',2,0,0,0,1],['misc','miscOther','B',2,600000,'diesel','thirdParty',2,0,0,0,1]];
                 const o = [C.map(c => { window._stRun(c); return pa(state.lastQuote); }).join('/'), MOTOR_PRESETS.every(p => p.sw.cpa && p.sw.llDrv && !p.sw.paUn)];
@@ -24854,7 +24859,7 @@ const VERIFIED_CASES = [
                   const n = document.querySelector('.oicl-stale-note[data-for="sectionMotor"]'), a = [card.classList.contains('quote-stale'), n && n.textContent.includes('Enter IDV') ? 'Enter IDV' : 'no note'];
                   $('idv').value = '600000'; window.calculate(true); o.push(a.concat(card.classList.contains('quote-stale')).join('/')); return o.join('|');
                 } finally { card.classList.toggle('visible', vis); state.motorPreset = mp; clearTimeout(autoCalcTimer); clearErrors(); } } },
-  { label:'v220 long-term occupant covers, liability restated in v224 to the Head Office mail of 14-12-2026 (two-wheeler 125 / 674, private car 50 / 156): bundled private car 5 seats, 3-year term: liability 5 x 156 = 780, PA 5 x Rs.2 lakh x Rs.35 = 350; bundled two-wheeler 2 seats, 5-year term: liability 2 x 674 = 1,348, PA 2 x Rs.2 lakh x Rs.90 = 360; left at one year 250 / 120 and 250 / 80; PA sum insured Rs.15 lakh: car 5 x 15 x 12 = 900, two-wheeler 2 x 15 x 20 = 600; Rs.1 lakh is read as Rs.2 lakh', expect:'780/350|1348/360|250/120|250/80|900|600|120',
+  { label:'v232 occupant covers at the rate tables supplied 30-12-2026: private car 5 seats, 3-year term: liability 5 x 150 = 750, PA 5 x Rs.2 lakh x Rs.150 = 1,500; two-wheeler 2 seats, 5-year term: liability 2 x 750 = 1,500, PA 2 x Rs.2 lakh x Rs.350 = 1,400; left at one year 250 / 500 and 300 / 280; PA sum insured stops at Rs.2 lakh (an old quote at Rs.15 lakh gives 500 and 280); Rs.1 lakh on a car = 250', expect:'750/1500|1500/1400|250/500|300/280|500|280|250',
     check:()=>{ const si = state.paUnSI, px = $('paUnPax').value, run = (car, term, cover, s) => {
                   window._stRun([car ? 'privateCar' : 'twoWheeler', 's2', 'B', 0, car ? 600000 : 90000, 'petrol', 'comprehensive', 0, 0, 0, 0, 0]);
                   $('regDate').value = '2026-12-15'; $('incDate').value = '2026-12-15'; state.policyTerm = term; state.paUnTerm = state.llTerm = cover;
@@ -25006,9 +25011,9 @@ const VERIFIED_CASES = [
   { label:'PA Un-named per mille — GCV/PCCV/Misc 0.60%o on SI 2L = Rs.120',
     check:()=>[getPaUnnamedPremium('commercial',1,200000),getPaUnnamedPremium('pccv',1,200000),
                getPaUnnamedPremium('misc',1,200000)].join('/'), expect:'120/120/120' },
-  { label:'PA Un-named — Pvt Car Rs.12 per lakh, v219 (Rs.24) / 2W Rs.20 per lakh, v220 (Rs.20) / 2W for hire 0.70%o (Rs.70)',
+  { label:'PA Un-named — Pvt Car Rs.50 per lakh (Rs.100) / 2W Rs.70 per lakh (Rs.70), v232 / 2W for hire 0.70%o (Rs.70)',
     check:()=>getPaUnnamedPremium('privateCar',1,200000)+'/'+getPaUnnamedPremium('twoWheeler',1,100000)+'/'+getPaUnnamedPremium('twoWheelerHire',1,100000),
-    expect:'24/20/70' },
+    expect:'100/70/70' },
   { label:'2W-for-Hire LL to Paid Driver = Rs.50 (CPA is the Rs.360 figure)',
     check:()=>RATES.optional.llPaidDriver.twoWheelerHire+'/'+RATES.compulsoryPA.twoWheelerHire['1yr'],
     expect:'50/360' },
@@ -30624,7 +30629,7 @@ window.FIRE_VERIFIED = [
     } finally { Object.assign(hState, keep); } } },
   { label:'OSSS PED buyback by plan (branch note 10-Sep-2026): Premium 3y>2y 20 / 3y>1y 30 / 3y>nil 50; Elite 2y>1y 20 / 2y>nil 30; Royal 2y>1y 20 / 2y>nil 30 / 1y>nil 30', expect:'20/30/50|20/30|20/30/30',
     check:()=>['Premium','Elite','Royal'].map(p=>hPedOpts(p).map(o=>Math.round(o.pct*100)).join('/')).join('|') },
-  { label:'Two-wheeler PA for rider and pillion offered up to Rs.15 lakh: one seat at 2 lakh = Rs.40 (Rs.20 per lakh, v220)', expect:'1500000/40',
+  { label:'Two-wheeler PA for rider and pillion offered up to Rs.2 lakh: one seat at 2 lakh = Rs.140 (Rs.70 per lakh, v232)', expect:'200000/140',
     check:()=>paUnnamedMaxSIFor('twoWheeler') + '/' + getPaUnnamedPremium('twoWheeler', 1, 200000) },
   { label:'CR-8811 §5 Engineering: CPM annual 21%; project 27.5% (SI < 2,500 Cr) / 21.5% (SI >= 2,500 Cr); +5% for listed occupancies; §3.2 Employer\'s Liability 21.5%', expect:'21/27.5/21.5/32.5/26.5/27.5/21.5',
     check:()=>[CR8811_ENG.annual, engProjectCommPct(1e9,'Factory Sheds'), engProjectCommPct(3e10,'Factory Sheds'), engProjectCommPct(1e9,'Residential/Commercial \u2013 RCC framed'), engProjectCommPct(3e10,'Roads \u2013 In plain areas'), engProjectCommPct(1e9,'Roads \u2013 In hilly / ghat areas'), CR8811_WC].join('/') },
@@ -30639,7 +30644,7 @@ window.FIRE_VERIFIED = [
     check:()=>{ const cd = new OICIMG.CanvasDoc({ all:true, scale:0.5 }); cd.addPage(); cd.text('x', 10, 10); cd.addPage(); cd.text('y', 10, 10); return [document.querySelectorAll('select.pdf-lang').length >= 5, Object.keys(OICI18N.LANGS).join(','), cd.canvases.length].join('/'); } },
   { label:'GCCV discount bands: the circular reads 1-5 year and 6th year onwards, so a 5.1 year GCV of 3,501-7,500 kg with no NCB caps at 70% (its 6th year), while 4.5 years still takes 75% (50/70 until the 24-10-2026 revision, v197)', expect:'70/75',
     check:()=>{ const g = DISC_2026.gccv['3501-7500']; return [g.a6plus.nn, g.a15.nn].join('/'); } },
-  { label:'PA for un-named persons: private car Rs.12 per lakh (v219, INLIAS) and two-wheeler Rs.20 per lakh (v220); not offered on GCCV, PCCV or Misc (GCCV stopped in v216)', expect:'24/40|true/true/true/false/false/false',
+  { label:'PA for un-named persons: private car Rs.50 per lakh and two-wheeler Rs.70 per lakh (v232); not offered on GCCV, PCCV or Misc (GCCV stopped in v216)', expect:'100/140|true/true/true/false/false/false',
     check:()=>['privateCar','twoWheeler'].map(v => getPaUnnamedPremium(v, 1, 200000)).join('/') + '|' + ['privateCar','twoWheeler','twoWheelerHire','pccv','commercial','misc'].map(paUnOffered).join('/') },
   { label:'Anti-theft discount is 2.5% of the own damage premium AFTER the OD discount, capped at Rs.500 (INLIAS sheet R/161998/31/2027/309: Rs.99.25 on a discounted basic OD of Rs.3,970)', expect:'99/500/87',
     check:()=>[antiTheftDiscountFor(17260, 77), antiTheftDiscountFor(100000, 0), antiTheftDiscountFor(3486, 0)].join('/') },
@@ -31132,7 +31137,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v231 · Date of birth beside age on PA Parivaar too</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v232 · New occupants and pillion liability / PA rates</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
