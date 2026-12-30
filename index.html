@@ -2802,18 +2802,24 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
     </div>
 
     <div class="field">
-      <label class="lbl">Sum Insured</label>
+      <label class="lbl" id="hSiLbl">Sum Insured</label>
       <div class="chip-row" id="hSiChips"></div>
+      <div id="hSi2Wrap" style="display:none;margin-top:10px">
+        <label class="lbl">Sum Insured, Floater 2</label>
+        <div class="chip-row" id="hSi2Chips"></div>
+      </div>
       <div class="hint" id="hSiNote" style="display:none;margin-top:6px;font-size:11px;color:var(--accent-dark);font-weight:600"></div>
     </div>
 
     <div class="field">
       <label class="lbl">Policy Basis</label>
-      <div class="segmented cols-2">
+      <div class="segmented" style="grid-template-columns:repeat(3,1fr)">
         <input type="radio" name="hBasis" id="hFloater" value="floater" checked />
         <label for="hFloater">Floater<small>Shared SI</small></label>
         <input type="radio" name="hBasis" id="hIndividual" value="individual" />
         <label for="hIndividual">Individual<small>Per member SI</small></label>
+        <input type="radio" name="hBasis" id="hFloaterFloater" value="floater_floater" />
+        <label for="hFloaterFloater">Floater + Floater<small>Own SI for each</small></label>
       </div>
       <div class="hint" id="hBasisHint" style="margin-top:6px;font-size:11px;color:var(--mute)"></div>
     </div>
@@ -2866,7 +2872,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
     <div class="field">
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">
         <label class="addon" for="hMigNone"><input type="radio" name="hMig" id="hMigNone" value="none" checked /><span class="addon-name">None</span><small>Fresh policy</small></label>
-        <label class="addon" for="hMigHff1"><input type="radio" name="hMig" id="hMigHff1" value="hff_1l" /><span class="addon-name">From Happy Family Floater Rs. 1 lakh</span><small>Year 1: 25% &middot; Year 2: 20%</small></label>
+        <label class="addon" for="hMigHff1"><input type="radio" name="hMig" id="hMigHff1" value="hff_1l" /><span class="addon-name">From Happy Family Floater Rs. 1 lakh</span><small>To Premium Rs. 2 lakh: 25%, then 20%. To any other: 10% one-time</small></label>
         <label class="addon" for="hMigHff"><input type="radio" name="hMig" id="hMigHff" value="hff_above" /><span class="addon-name">From Happy Family Floater above Rs. 1 lakh</span><small>5% one-time, +5% if a higher SI is opted</small></label>
         <label class="addon" for="hMigInd"><input type="radio" name="hMig" id="hMigInd" value="individual_mc" /><span class="addon-name">From Individual Mediclaim</span><small>5% one-time, +5% if a higher SI is opted</small></label>
         <label class="addon" for="hMigBsp"><input type="radio" name="hMig" id="hMigBsp" value="bank_saathi" /><span class="addon-name">From Bank Saathi</span><small>Benefit comparison only &middot; no migration discount</small></label>
@@ -2884,8 +2890,8 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
     <div id="hMigYearWrap" class="field" style="display:none">
       <label class="lbl">HFF Migration Year</label>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
-        <label class="addon" for="hMigY1"><input type="radio" name="hMigYear" id="hMigY1" value="1" checked /><span class="addon-name">Year 1</span><small>25% discount</small></label>
-        <label class="addon" for="hMigY2"><input type="radio" name="hMigYear" id="hMigY2" value="2" /><span class="addon-name">Year 2</span><small>20% discount</small></label>
+        <label class="addon" for="hMigY1"><input type="radio" name="hMigYear" id="hMigY1" value="1" checked /><span class="addon-name">Year 1</span><small id="hMigY1Note">25% discount</small></label>
+        <label class="addon" for="hMigY2"><input type="radio" name="hMigYear" id="hMigY2" value="2" /><span class="addon-name">Year 2</span><small id="hMigY2Note">20% discount</small></label>
       </div>
     </div>
 
@@ -2923,7 +2929,7 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
     <div class="switch-row" id="hFamDiscRow">
       <div class="info">
         <div class="t">Family Discount (5%)</div>
-        <div class="s">Individual SI basis only · 2+ members · applied first on base premium</div>
+        <div class="s">Given automatically · Individual basis with 2 or more members · applied first on base premium</div>
       </div>
       <div class="switch" id="hFamDiscSwitch"><input type="checkbox" id="hFamDisc" /></div>
     </div>
@@ -2951,6 +2957,12 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
       </div>
       <div class="switch" id="hNcbDiscSwitch"><input type="checkbox" id="hNcbDisc" /></div>
     </div>
+
+    <div style="padding-top:12px">
+      <div style="font-size:13px;font-weight:700;color:var(--ink);margin-bottom:8px">Voluntary Co-payment</div>
+      <div id="hCopayOptions" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px"></div>
+      <div class="hint" id="hCopayHint" style="margin-top:6px;font-size:11px;color:var(--mute)"></div>
+    </div>
   </section>
 
   <section class="card h-calc-card">
@@ -2968,6 +2980,12 @@ select{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http
         <div style="font-size:12px;font-weight:600;color:var(--ink-soft);margin-bottom:8px">PA Sum Insured per member</div>
         <div id="hPaMemberRows"></div>
       </div>
+    </div>
+
+    <div style="padding-top:12px">
+      <div style="font-size:13px;font-weight:700;color:var(--ink);margin-bottom:8px">Room Rent Upgradation</div>
+      <div id="hRoomOptions" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px"></div>
+      <div class="hint" id="hRoomHint" style="margin-top:6px;font-size:11px;color:var(--mute)"></div>
     </div>
   </section>
 
@@ -18831,6 +18849,9 @@ const hState = {
   freq: 'annual',
   si: 500000,
   basis: 'floater',
+  si2: null,                // v234: Sum Insured of the second floater (Floater + Floater); null follows the first
+  copay: 'none',            // v234: voluntary co-payment, none / opt1 / opt2
+  roomRent: 'none',         // v234: room rent upgradation, none / r50 / r100
   members: [{ age: 35, entryAge: null, si: null, ped: null }],
   migration: 'none',
   migYear: '1',
@@ -18888,7 +18909,7 @@ function freqPerLabel(f) {
    fresh policy; a policy that came by migration, and its renewals, may go lower. Bank Saathi is a group
    policy, so it counts as fresh. */
 function hSiMin(st){
-  const floater = st.basis === 'floater', mig = st.migration, ren = mig === 'none' && st.migRenewal;
+  const floater = st.basis !== 'individual', mig = st.migration, ren = mig === 'none' && st.migRenewal;
   if(st.plan === 'Royal') return floater ? 1000000 : 700000;
   if(st.plan === 'Elite') return (mig === 'individual_mc' || ren) ? 300000 : (mig === 'hff_1l' || mig === 'hff_above' || floater) ? 500000 : 300000;
   if(mig === 'individual_mc' || ren) return 100000;
@@ -18900,6 +18921,63 @@ function hSiOptions(st){
   return p ? p.siOptions.filter(v => v >= min) : [];
 }
 function hNearestSi(opts, si){ return opts.reduce((b, v) => Math.abs(v - si) < Math.abs(b - si) ? v : b, opts[0]); }
+/* v234 (prospectus 2026): Floater + Floater - two floaters in one policy, each with its own Sum Insured and
+   its own eldest member at 100%. These helpers answer for all three bases. */
+function hIsFF(st){ return st.basis === 'floater_floater'; }
+function hGrp(st, m){ return hIsFF(st) && m.grp === 2 ? 2 : 1; }
+function hSiOf(st, m){ return st.basis === 'individual' ? (m.si || st.si) : hGrp(st, m) === 2 ? (st.si2 || st.si) : st.si; }
+function hSisUsed(st){ return Array.from(new Set(st.members.map(m => hSiOf(st, m)))); }
+function hEldest(st){
+  return (hIsFF(st) ? [1, 2] : [1]).map(g => st.members.reduce((b, m, i) =>
+    hGrp(st, m) !== g ? b : (b < 0 || (m.age || 0) > (st.members[b].age || 0)) ? i : b, -1)).filter(i => i >= 0);
+}
+/* Voluntary co-payment: [Sum Insured up to, option 1, option 2] per claim; 7.5% / 15% off. No amount above Rs. 50 L. */
+const H_COPAY = [[100000,7500,15000],[300000,10000,20000],[600000,15000,30000],[1000000,20000,30000],[2000000,20000,40000],[5000000,25000,50000]];
+const H_COPAY_PCT = { opt1:0.075, opt2:0.15 };
+function hCopayAmt(si, opt){ const r = H_COPAY.find(x => si <= x[0]); return r ? r[opt === 'opt2' ? 2 : 1] : 0; }
+function hCopayOk(st){ return hSisUsed(st).every(si => hCopayAmt(si, 'opt1') > 0); }
+/* Room rent upgradation: loading on the basic premium, Premium and Elite only, Sum Insured Rs. 2 L to Rs. 10 L */
+function hRoomPct(plan, si, opt){
+  if((plan !== 'Premium' && plan !== 'Elite') || si < 200000 || si > 1000000) return 0;
+  const low = si <= 500000;
+  return opt === 'r50' ? (low ? 0.20 : 0.15) : opt === 'r100' ? (low ? 0.35 : 0.30) : 0;
+}
+/* From Happy Family Floater Rs. 1 L: 25% then 20% only when every person is on Premium Rs. 2 L;
+   any other plan or amount is a higher Sum Insured, 5% + 5% in the first year only */
+function hHff1Pct(st){
+  if(st.plan === 'Premium' && hSisUsed(st).every(si => si === 200000)) return st.migYear === '1' ? 0.25 : 0.20;
+  return st.migYear === '1' ? 0.10 : 0;
+}
+/* The co-payment and room rent choices follow the plan and the Sum Insured; one no longer offered is dropped with a message */
+function hRenderOptCards(){
+  const st = hState, sis = hSisUsed(st).sort((a, b) => a - b), many = sis.length > 1;
+  const rs = v => 'Rs. ' + hFmt(v), range = f => { const v = Array.from(new Set(sis.map(f))); return v.length === 1 ? rs(v[0]) : v.map(rs).join(' / '); };
+  const okC = hCopayOk(st), okR = sis.some(si => hRoomPct(st.plan, si, 'r50') > 0);
+  if(!okC && st.copay !== 'none'){ st.copay = 'none'; oiclSay('Voluntary co-payment removed: it is offered up to Rs. 50L Sum Insured'); }
+  if(!okR && st.roomRent !== 'none'){ st.roomRent = 'none'; oiclSay('Room rent upgradation removed: it is offered on Premium and Elite, Rs. 2L to Rs. 10L'); }
+  const card = (name, key, title, small, on) => `<label class="addon" for="${name}_${key}"${on ? '' : ' style="opacity:.45"'}><input type="radio" name="${name}" id="${name}_${key}" value="${key}"${on ? '' : ' disabled'} /><span class="addon-name">${title}</span><small>${small}</small></label>`;
+  const pct = o => { const v = Array.from(new Set(sis.map(si => hRoomPct(st.plan, si, o)).filter(x => x > 0))); return v.length ? '+' + v.map(x => Math.round(x * 100) + '%').join(' / +') + ' on basic premium' : 'Not offered'; };
+  const put = (id, html, name, val, set) => {
+    const box = document.getElementById(id);
+    if(!box) return;
+    if(box._html !== html){
+      box._html = html; box.innerHTML = html;
+      box.querySelectorAll('input').forEach(r => r.addEventListener('change', () => { if(r.checked){ set(r.value); hCalcAndShow(); } }));
+    }
+    const el = document.getElementById(name + '_' + val); if(el) el.checked = true;
+  };
+  put('hCopayOptions', card('hCopay', 'none', 'None', 'No co-payment', true) +
+    card('hCopay', 'opt1', 'Option 1: 7.5% off', okC ? 'Insured pays ' + range(si => hCopayAmt(si, 'opt1')) + ' of each claim' : 'Not offered', okC) +
+    card('hCopay', 'opt2', 'Option 2: 15% off', okC ? 'Insured pays ' + range(si => hCopayAmt(si, 'opt2')) + ' of each claim' : 'Not offered', okC), 'hCopay', st.copay, v => st.copay = v);
+  document.getElementById('hCopayHint').textContent = okC ? (many ? 'The amount follows the Sum Insured of the person who claims.' : '') : 'Offered up to Rs. 50L Sum Insured.';
+  put('hRoomOptions', card('hRoom', 'none', 'None', 'Limits of the plan', true) +
+    card('hRoom', 'r50', '50% higher room rent', pct('r50'), okR) + card('hRoom', 'r100', '100% higher room rent', pct('r100'), okR), 'hRoom', st.roomRent, v => st.roomRent = v);
+  document.getElementById('hRoomHint').textContent = !okR ? (st.plan === 'Royal' ? 'Not applicable on the Royal Plan.' : 'Offered for Sum Insured Rs. 2L to Rs. 10L.')
+    : sis.some(si => !hRoomPct(st.plan, si, 'r50')) ? 'Charged only on persons with Sum Insured Rs. 2L to Rs. 10L.' : '';
+  const y1 = document.getElementById('hMigY1Note'), y2 = document.getElementById('hMigY2Note'), full = st.plan === 'Premium' && sis.every(si => si === 200000);
+  if(y1) y1.textContent = full ? '25% discount' : '10% one-time (5% + 5% higher SI)';
+  if(y2) y2.textContent = full ? '20% discount' : 'No discount';
+}
 /* Persons allowed: 6 on Premium and 10 on Elite for a fresh policy, no limit after migration (12 = this form's own) */
 function hMemberLimit(st){
   if(['hff_1l','hff_above','individual_mc'].includes(st.migration) || (st.migration === 'none' && st.migRenewal)) return 12;
@@ -18908,6 +18986,7 @@ function hMemberLimit(st){
 function hRuleProblem(st){
   const n = st.members.length, max = hMemberLimit(st);
   if(st.basis === 'floater' && n < 2) return 'A floater needs at least two persons. Add the second member, or choose Individual.';
+  if(hIsFF(st) && [1, 2].some(g => st.members.filter(m => hGrp(st, m) === g).length < 2)) return 'Floater + Floater needs at least two persons in each floater. Choose Floater 1 or Floater 2 beside each member.';
   if(n > max) return max === 12 ? 'Maximum 12 members.' : st.plan + ' Plan covers up to ' + max + ' persons on a fresh policy. Remove ' + (n - max) + ', or choose another plan.';
   return '';
 }
@@ -18929,13 +19008,14 @@ function hSyncRules(){
   let moved = false;
   if(opts.length && !opts.includes(hState.si)){ hState.si = hNearestSi(opts, hState.si); moved = true; }
   hState.members.forEach(m => { if(m.si && opts.length && !opts.includes(m.si)) m.si = hNearestSi(opts, m.si); });
+  if(hState.si2 && opts.length && !opts.includes(hState.si2)) hState.si2 = hNearestSi(opts, hState.si2);
   renderHSiChips();
   renderHMembers();
   updateHPaRows();
   updateHFamDisc();
   updateBasisHint();
   updateRiskBadge();
-  if(moved) oiclSay(hSiShort(was) + ' is not offered on ' + hState.plan + (hState.basis === 'floater' ? ' Floater' : ' Individual') + '. Changed to ' + hSiShort(hState.si));
+  if(moved) oiclSay(hSiShort(was) + ' is not offered on ' + hState.plan + (hState.basis === 'individual' ? ' Individual' : ' Floater') + '. Changed to ' + hSiShort(hState.si));
 }
 
 // ── Render SI chips ──
@@ -18960,12 +19040,22 @@ function renderHSiChips() {
     updateRiskBadge();
     hCalcAndShow();
   }));
+  const ff = hIsFF(hState), box2 = document.getElementById('hSi2Chips');
+  document.getElementById('hSiLbl').textContent = ff ? 'Sum Insured, Floater 1' : 'Sum Insured';
+  document.getElementById('hSi2Wrap').style.display = ff ? 'block' : 'none';
+  box2.innerHTML = ff ? opts.map(si => `<button class="chip ${(hState.si2 || hState.si) === si ? 'active' : ''}" type="button" data-si="${si}">${hSiShort(si)}</button>`).join('') : '';
+  box2.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+    hState.si2 = parseInt(b.dataset.si);
+    renderHSiChips();
+    updateRiskBadge();
+    hCalcAndShow();
+  }));
   updateSiNote();
 }
 
 function updateSiNote() {
   const el = document.getElementById('hSiNote');
-  const si = hState.si;
+  const si = hIsFF(hState) ? Math.max(hState.si, hState.si2 || 0) : hState.si;
   let msg = '';
   if (hState.plan === 'Premium' && si === 100000) {
     msg = 'Rs. 1L is only for a customer migrating from an Individual policy, and the renewals of that policy.';
@@ -18973,7 +19063,7 @@ function updateSiNote() {
     msg = `ℹ SI ≥Rs. 50L: Mandatory medical evaluation required. Standard Lives tier capped at Rs. 50L SI. Income proof also required.`;
   } else if (si >= 2500000) {
     msg = `ℹ SI ≥Rs. 25L: Income proof (ITR / Form-16 / Salary Certificate) required at proposal.`;
-  } else if (hState.basis === 'floater' && si === hSiOptions(hState)[0]) {
+  } else if (hState.basis !== 'individual' && si === hSiOptions(hState)[0]) {
     const low = hSiOptions(Object.assign({}, hState, { basis:'individual' })).filter(v => v < si);
     if (low.length) msg = low.map(hSiShort).join(' and ') + (low.length > 1 ? ' are' : ' is') + ' offered on Individual basis only.';
   }
@@ -18986,8 +19076,7 @@ function updateSiNote() {
    those actually changes. */
 function hMemberShape(){
   const ms = hState.members || [];
-  const sorted = [...ms].map((m, i) => ({ ...m, origIdx:i })).sort((a, b) => b.age - a.age);
-  return (sorted[0] ? sorted[0].origIdx : 0) + '|' + hState.basis + '|' + ms.map(m => {
+  return hEldest(hState).join(',') + '|' + hState.basis + '|' + ms.map(m => {
     const l = OSSS.getAgeLoading(m.age);
     return l + (l > 0 && m.entryAge != null && m.entryAge <= 65 ? 'w' : '');
   }).join(',');
@@ -19131,12 +19220,11 @@ PAPS.render();   /* its first card was drawn before this code loaded */
 // ── Render members ──
 function renderHMembers() {
   const list = document.getElementById('hMemberList');
-  const sorted = [...hState.members].map((m,i)=>({...m,origIdx:i})).sort((a, b) => b.age - a.age);
-  const eldestIdx = sorted[0]?.origIdx ?? 0;
+  const eldestIdx = hEldest(hState), ff = hIsFF(hState);
 
   list.innerHTML = hState.members.map((m, i) => {
-    const isEldest = (i === eldestIdx);
-    const showEldestBadge = isEldest && hState.basis === 'floater';
+    const isEldest = eldestIdx.includes(i);
+    const showEldestBadge = isEldest && hState.basis !== 'individual';
     const loading = OSSS.getAgeLoading(m.age);
     const entryAge = m.entryAge ?? '';
     const entryAgeWaived = loading > 0 && m.entryAge != null && m.entryAge <= 65;
@@ -19166,6 +19254,13 @@ function renderHMembers() {
           ${hPedOpts(hState.plan).map(o => `<option value="${o.key}" ${(m.ped || hState.pedBuyback) === o.key ? 'selected' : ''}>${o.label} (+${Math.round(o.pct * 100)}%)</option>`).join('')}
         </select>
       </div>` : ''}
+      ${ff ? `<div style="display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap">
+        <label for="hGrp${i}" style="font-size:11px;color:var(--mute);font-weight:600;white-space:nowrap">Covered in:</label>
+        <select class="member-grp-select" id="hGrp${i}" data-idx="${i}" style="padding:5px 8px;border-radius:8px;border:1.5px solid var(--border);font-size:12px;font-family:inherit;font-weight:600;background:#fff">
+          <option value="1" ${hGrp(hState, m) === 1 ? 'selected' : ''}>Floater 1</option>
+          <option value="2" ${hGrp(hState, m) === 2 ? 'selected' : ''}>Floater 2</option>
+        </select>
+      </div>` : ''}
       <button class="member-remove" data-idx="${i}" title="Remove" ${hState.members.length === 1 ? 'disabled style="opacity:.3"' : ''}>&times;</button>
       ${dobBoxHTML('h:' + i, 'member ' + (i + 1))}
     </div>`;
@@ -19176,6 +19271,14 @@ function renderHMembers() {
       const idx = parseInt(sel.dataset.idx);
       const v = parseInt(sel.value, 10);
       hState.members[idx].si = (v === hState.si) ? null : v;   /* same as the policy SI keeps following it */
+      hCalcAndShow();
+    });
+  });
+  list.querySelectorAll('.member-grp-select').forEach(sel => {
+    sel.addEventListener('change', () => {
+      hState.members[parseInt(sel.dataset.idx)].grp = parseInt(sel.value, 10);
+      renderHMembers();
+      updateBasisHint();
       hCalcAndShow();
     });
   });
@@ -19257,7 +19360,7 @@ function renderHMembers() {
 function updateRiskBadge() {
   const ageList = hState.members.map(m => m.age);
   const maxAge = Math.max(...ageList);
-  const risk = OSSS.classifyRisk(maxAge, false, 25, false, hState.si);
+  const risk = OSSS.classifyRisk(maxAge, false, 25, false, hIsFF(hState) ? Math.max(hState.si, hState.si2 || 0) : hState.si);
   const el = document.getElementById('hRiskBadge');
   el.innerHTML = `<div style="background:linear-gradient(135deg,${risk.color}15,${risk.color}05);border:1.5px solid ${risk.color}40;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5">
     <div style="font-weight:700;color:${risk.color};margin-bottom:2px">Risk Tier (based on eldest age ${maxAge}): ${risk.tier}</div>
@@ -19294,14 +19397,16 @@ function updateHFamDisc() {
   const isIndividual = hState.basis === 'individual';
   const multiMember = hState.members.length >= 2;
   row.style.display = (isIndividual && multiMember) ? 'flex' : 'none';
-  if (!(isIndividual && multiMember)) { hState.discounts.family = false; updateHSwitchUi(); }
+  hState.discounts.family = isIndividual && multiMember;   /* v234: the prospectus says it shall be given, so it is not a choice */
+  updateHSwitchUi();
 }
 
 function updateBasisHint() {
   const el = document.getElementById('hBasisHint');
   const txt = {
     floater: 'Single shared SI · Multi-member rule applies (Eldest 100% · Others ≤65 pay 55% · 66+ pay 75%)',
-    individual: 'Separate SI per member · Each pays 100% of own age-band premium · Eligible for 5% Family Discount (2+ members)',
+    individual: 'Separate SI per member · Each pays 100% of own age-band premium · 5% Family Discount given automatically (2+ members)',
+    floater_floater: 'Two floaters in one policy, each with its own SI · In each: Eldest 100% · Others ≤65 pay 55% · 66+ pay 75%',
   };
   const bad = hRuleProblem(hState);
   el.textContent = bad || txt[hState.basis] || '';
@@ -19333,7 +19438,7 @@ function updateHSwitchUi() {
   ];
   map.forEach(([key, fn]) => {
     const sw = document.getElementById('h' + key + 'Switch');
-    const cb = document.getElementById('h' + key.charAt(0).toLowerCase() + key.slice(1));
+    const cb = document.getElementById('h' + key);   /* v234: the old id was never found, so no switch was refreshed */
     if (!sw || !cb) return;
     const on = !!fn();
     sw.classList.toggle('on', on);
@@ -19527,23 +19632,22 @@ function renderHealthCommission(wrapperId, bodyId, productKey, baseAmount, maxAg
 }
 
 function hCalculate() {
-  const { plan, zone, freq, si, basis, members, discounts, addons, migration, migYear, higherSi, pedBuyback } = hState;
+  const { plan, zone, freq, si, basis, members, discounts, addons, migration, higherSi, pedBuyback } = hState;
   const memberCount = members.length;
-  const isFloater = basis === 'floater';
+  const isFloater = basis !== 'individual', isFF = hIsFF(hState);
 
-  // Sort by age descending for eldest identification
-  const sorted = members.map((m, i) => ({ ...m, origIdx: i })).sort((a, b) => b.age - a.age);
-  const eldestOrigIdx = sorted[0].origIdx;
+  // The eldest of the policy, or of each floater on Floater + Floater
+  const eldestIdx = hEldest(hState), eldestOrigIdx = eldestIdx[0];
 
   const memberResults = members.map((m, i) => {
     /* individual basis: a member may carry their own Sum Insured and their own PED buyback choice */
-    const memberSi  = (!isFloater && m.si) ? m.si : si;
+    const memberSi  = hSiOf(hState, m);
     const memberPed = (!isFloater && m.ped) ? m.ped : pedBuyback;
     const chartPremium = OSSS.getRate(plan, zone, freq, memberSi, m.age);
     let pct = 1.0;
     if (isFloater) {
       // Eldest 100%, others 65 & below = 55%, others 66+ = 75%
-      pct = (i === eldestOrigIdx) ? 1.0 : (m.age <= 65 ? 0.55 : 0.75);
+      pct = eldestIdx.includes(i) ? 1.0 : (m.age <= 65 ? 0.55 : 0.75);
     }
     const basePremium = Math.round(chartPremium * pct);
     const baseLoadingPct = OSSS.getAgeLoading(m.age);
@@ -19556,7 +19660,7 @@ function hCalculate() {
     const totalMember = basePremium + loading;
     const memberPedPct = hPedPct(plan, memberPed);
     const memberPedLoad = (!isFloater && memberPedPct) ? Math.round(totalMember * memberPedPct) : 0;
-    return { age: m.age, entryAge: m.entryAge, entryAgeWaived, chartPremium, pct, basePremium, loadingPct, loading, totalMember, isEldest: i === eldestOrigIdx,
+    return { age: m.age, entryAge: m.entryAge, entryAgeWaived, chartPremium, pct, basePremium, loadingPct, loading, totalMember, isEldest: eldestIdx.includes(i), grp: isFF ? hGrp(hState, m) : 0,
              si: memberSi, ped: memberPed, pedPct: memberPedPct, pedLoad: memberPedLoad };
   });
 
@@ -19571,7 +19675,7 @@ function hCalculate() {
 
   let running = totalBase;
   let famDisc = 0;
-  if (discounts.family && basis === 'individual' && memberCount >= 2) {
+  if (basis === 'individual' && memberCount >= 2) {   /* v234: automatic */
     famDisc = Math.round(running * 0.05);
     running -= famDisc;
   }
@@ -19588,6 +19692,18 @@ function hCalculate() {
     running -= tpaDisc;
   }
 
+  /* v234: voluntary co-payment. The documents give no place for it in the order, so it follows the TPA discount. */
+  let copayDisc = 0, copayLabel = '', copayNote = '';
+  const copayPct = hCopayOk(hState) ? (H_COPAY_PCT[hState.copay] || 0) : 0;
+  if (copayPct) {
+    copayDisc = Math.round(running * copayPct);
+    running -= copayDisc;
+    const opt = hState.copay === 'opt2' ? 'Option 2' : 'Option 1';
+    const used = hSisUsed(hState).sort((a, b) => a - b), amts = Array.from(new Set(used.map(v => hCopayAmt(v, hState.copay))));
+    copayLabel = 'Voluntary Co-payment Discount, ' + opt + ' (' + (copayPct * 100) + '%)';
+    copayNote = 'Voluntary co-payment ' + opt + ' is chosen: the insured bears ' + (amts.length === 1 ? 'Rs.' + hFmt(amts[0]) : used.map(v => 'Rs.' + hFmt(hCopayAmt(v, hState.copay)) + ' (Sum Insured ' + hSiShort(v) + ')').join(', ')) + ' of every claim.';
+  }
+
   // NCB premium discount (2%) — renewal only, mutually exclusive with CB
   let ncbDisc = 0;
   if (discounts.ncb) {
@@ -19599,9 +19715,9 @@ function hCalculate() {
   let migDisc = 0;
   let migLabel = '';
   if (migration === 'hff_1l') {
-    const pct = migYear === '1' ? 0.25 : 0.20;
+    const pct = hHff1Pct(hState);
     migDisc = Math.round(running * pct);
-    migLabel = `HFF Rs. 1L Migration · Year ${migYear} (${Math.round(pct*100)}%)`;
+    migLabel = pct === 0.10 ? 'HFF Rs. 1L Migration (5% + 5% higher SI) one-time' : `HFF Rs. 1L Migration · Year ${hState.migYear} (${Math.round(pct*100)}%)`;
   } else if (migration === 'hff_above') {
     const pct = 0.05 + (higherSi ? 0.05 : 0);
     migDisc = Math.round(running * pct);
@@ -19630,6 +19746,13 @@ function hCalculate() {
                  : '';
   running += pedLoad;
 
+  /* v234: room rent upgradation - a loading on the basic premium, not discounted, like the PED buyback */
+  const rrOf = m => hRoomPct(plan, m.si, hState.roomRent);
+  const rrLoad = memberResults.reduce((s, m) => s + Math.round(m.totalMember * rrOf(m)), 0);
+  const rrPcts = Array.from(new Set(memberResults.map(rrOf).filter(x => x > 0)));
+  const rrLabel = rrLoad ? 'Room Rent Upgradation, ' + (hState.roomRent === 'r100' ? '100%' : '50%') + ' increment (' + rrPcts.map(x => Math.round(x * 100) + '%').join(' / ') + ' on basic)' : '';
+  running += rrLoad;
+
   const healthPremium = running;
 
   // PA Add-On (Rs. 50 per Lakh per person, 10% family disc if 2+)
@@ -19652,6 +19775,7 @@ function hCalculate() {
     memberResults,
     totalBase,
     famDisc, onlineDisc, tpaDisc, ncbDisc, migDisc, migLabel,
+    copayDisc, copayLabel, copayNote, rrLoad, rrLabel, si2: isFF ? (hState.si2 || si) : null,
     pedPct, pedLoad, pedLabel,
     healthPremium,
     paTotal, paBreakdown,
@@ -19662,6 +19786,7 @@ function hCalculate() {
 
 // ── Render result ──
 function hCalcAndShow() {
+  hRenderOptCards();   /* v234 */
   try{ if(typeof hMigRenderUI === 'function') hMigRenderUI(); }catch(e){ console.error('migration comparison skipped:', e); }   /* v215: follows the plan and Sum Insured */
   // Only show result if all members have valid ages. HIDE the old card as well
   // as returning — otherwise the previous quote stayed on screen and the PDF
@@ -19684,8 +19809,8 @@ function hCalcAndShow() {
   const { plan, si, basis, zone, freq } = hState;
 
   const siOwn = (basis === 'individual') && r.memberResults.some(m => m.si !== si);
-  const siLabel = siOwn ? r.memberResults.map(m => hSiShort(m.si)).join(' / ') + ' (member-wise)' : (si >= 10000000 ? `Rs. ${si/10000000}Cr` : `Rs. ${si/100000}L`);
-  const basisLabel = basis === 'floater' ? 'Family Floater' : 'Individual SI';
+  const siLabel = siOwn ? r.memberResults.map(m => hSiShort(m.si)).join(' / ') + ' (member-wise)' : hIsFF(hState) ? hSiShort(si) + ' + ' + hSiShort(r.si2) : (si >= 10000000 ? `Rs. ${si/10000000}Cr` : `Rs. ${si/100000}L`);
+  const basisLabel = basis === 'floater' ? 'Family Floater' : hIsFF(hState) ? 'Floater + Floater' : 'Individual SI';
 
   document.getElementById('hQuoteDetails').innerHTML = `
     <div class="quote-row"><span class="k">Plan</span><span class="v">${plan} Plan</span></div>
@@ -19701,7 +19826,7 @@ function hCalcAndShow() {
     const showEldest = m.isEldest && r.isFloater;
     const roleLabel = showEldest ? 'Eldest (100%)' : (r.isFloater ? (m.pct === 0.55 ? 'Member (55%)' : 'Member (75%)') : 'Individual');
     return `<div class="h-member-result ${showEldest ? 'eldest-result' : ''}">
-      <div class="hm-name">Member ${i+1} · Age ${m.age} · ${roleLabel}${!r.isFloater ? ' · SI ' + hSiShort(m.si) : ''}</div>
+      <div class="hm-name">Member ${i+1} · Age ${m.age} · ${m.grp ? 'Floater ' + m.grp + ' · ' : ''}${roleLabel}${!r.isFloater ? ' · SI ' + hSiShort(m.si) : ''}</div>
       <div class="hm-rows">
         ${m.entryAgeWaived ? `<div class="hm-row"><span class="hk" style="color:var(--success)">Age loading waived (entry age ${m.entryAge})</span></div>` : ''}
         ${m.loadingPct > 0 ? `<div class="hm-row"><span class="hk">Age Loading (+${Math.round(m.loadingPct*100)}%)</span><span class="hv">+Rs. ${hFmt(m.loading)}</span></div>` : ''}
@@ -19716,9 +19841,11 @@ function hCalcAndShow() {
   if (r.famDisc > 0) bdHTML += `<div class="line"><span class="k">Family Discount (5%)</span><span class="v discount">−Rs. ${hFmt(r.famDisc)}</span></div>`;
   if (r.onlineDisc > 0) bdHTML += `<div class="line"><span class="k">Online Discount (10%, max Rs. 5,000)</span><span class="v discount">−Rs. ${hFmt(r.onlineDisc)}</span></div>`;
   if (r.tpaDisc > 0) bdHTML += `<div class="line"><span class="k">TPA Opt-Out Discount (5.5%)</span><span class="v discount">−Rs. ${hFmt(r.tpaDisc)}</span></div>`;
+  if (r.copayDisc > 0) bdHTML += `<div class="line"><span class="k">${r.copayLabel}</span><span class="v discount">−Rs. ${hFmt(r.copayDisc)}</span></div>`;
   if (r.ncbDisc > 0) bdHTML += `<div class="line"><span class="k">NCB Premium Discount (2%)</span><span class="v discount">−Rs. ${hFmt(r.ncbDisc)}</span></div>`;
   if (r.migDisc > 0) bdHTML += `<div class="line"><span class="k">${r.migLabel}</span><span class="v discount">−Rs. ${hFmt(r.migDisc)}</span></div>`;
   if (r.pedLoad > 0) bdHTML += `<div class="line"><span class="k">${r.pedLabel}</span><span class="v add">+Rs. ${hFmt(r.pedLoad)}</span></div>`;
+  if (r.rrLoad > 0) bdHTML += `<div class="line"><span class="k">${r.rrLabel}</span><span class="v add">+Rs. ${hFmt(r.rrLoad)}</span></div>`;
   bdHTML += `<div class="line sub"><span class="k">Health Premium (after all discounts)</span><span class="v">Rs. ${hFmt(r.healthPremium)}</span></div>`;
   if (r.paTotal > 0) {
     bdHTML += `<div class="line"><span class="k">Personal Accident Add-On${hState.members.length >= 2 ? ' (incl. 10% family disc)' : ''}</span><span class="v add">+Rs. ${hFmt(r.paTotal)}</span></div>`;
@@ -19779,6 +19906,7 @@ document.querySelectorAll('input[name="hFreq"]').forEach(r => {
 document.querySelectorAll('input[name="hBasis"]').forEach(r => {
   r.addEventListener('change', () => {
     hState.basis = r.value;
+    if(hIsFF(hState) && !hState.members.some(m => m.grp === 2)) hState.members.forEach((m, i) => { if(i > 1) m.grp = 2; });   /* v234: first two in Floater 1, the rest in Floater 2 */
     hSyncRules();
     hCalcAndShow();
   });
@@ -19824,10 +19952,12 @@ document.getElementById('hAddMember').addEventListener('click', () => {
   const max = hMemberLimit(hState);
   if (hState.members.length >= max) { oiclSay(max === 12 ? 'Maximum 12 members' : hState.plan + ' Plan covers up to ' + max + ' persons on a fresh policy'); return; }
   hState.members.push({ age: 30, entryAge: null, si: null, ped: null });
+  if(hIsFF(hState) && hState.members.length > 2) hState.members[hState.members.length - 1].grp = 2;
   renderHMembers();
   updateHPaRows();
   updateHFamDisc();
   updateRiskBadge();
+  updateBasisHint();
   hCalcAndShow();
 });
 
@@ -19848,7 +19978,7 @@ function makeHSwitch(switchId, cbId, stateSet, expandId) {
   });
 }
 
-makeHSwitch('hFamDiscSwitch', 'hFamDisc', v => hState.discounts.family = v);
+document.getElementById('hFamDiscSwitch').addEventListener('click', () => oiclSay('Family discount is given automatically on Individual basis with two or more members'));
 makeHSwitch('hOnlineDiscSwitch', 'hOnlineDisc', v => hState.discounts.online = v);
 makeHSwitch('hTpaDiscSwitch', 'hTpaDisc', v => hState.discounts.tpa = v);
 makeHSwitch('hNcbDiscSwitch', 'hNcbDisc', v => hState.discounts.ncb = v);
@@ -19863,7 +19993,7 @@ function hCalcFromButton(){
   const card = document.getElementById('hResultCard');
   if(card && card.style.display !== 'none'){ oiclReveal(card); return; }
   const bad = hRuleProblem(hState);
-  if(bad){ oiclSay(bad); document.getElementById(hState.members.length < 2 ? 'hAddMember' : 'hMemberList').scrollIntoView({ block:'center' }); return; }
+  if(bad){ oiclSay(bad); document.getElementById(hState.members.length < (hIsFF(hState) ? 4 : 2) ? 'hAddMember' : 'hMemberList').scrollIntoView({ block:'center' }); return; }
   const idx = hState.members.findIndex(m => m.age === null || m.age === undefined || isNaN(m.age));
   if(idx >= 0) oiclNeed(document.querySelector('#hMemberList .member-age-input[data-idx="' + idx + '"]'), 'Enter the age of every member');
   else oiclSay('No premium on the chart for this plan, sum insured and age');
@@ -21672,8 +21802,9 @@ function generateHealthPDF(r, hStateSnap){
   const zone = hStateSnap.zone, freq = hStateSnap.freq, members = hStateSnap.members || [];
   const siRs = v => v>=10000000 ? 'Rs. '+(v/10000000)+' Cr' : v>=100000 ? 'Rs. '+(v/100000)+' Lakh' : 'Rs. '+(v/1000)+' K';
   const siOwn = basis==='individual' && (r.memberResults||[]).some(function(m){ return m.si && m.si !== si; });
-  const siLabel = siOwn ? 'Member-wise (see Member-wise Premium)' : siRs(si);
-  const basisLabel = basis==='floater' ? 'Family Floater' : 'Individual Sum Insured';
+  const ff = basis==='floater_floater', si2 = r.si2 || si;
+  const siLabel = siOwn ? 'Member-wise (see Member-wise Premium)' : ff ? 'Floater 1: ' + siRs(si) + ' | Floater 2: ' + siRs(si2) : siRs(si);
+  const basisLabel = basis==='floater' ? 'Family Floater' : ff ? 'Floater + Floater' : 'Individual Sum Insured';
   const freqLabel = {annual:'Annual', biennial:'Biennial (2-yr)', triennial:'Triennial (3-yr)',
                      half_yearly:'Half-Yearly', quarterly:'Quarterly', monthly:'Monthly'}[freq] || freq;
   const freqPer   = {annual:'per year', biennial:'per 2 years', triennial:'per 3 years',
@@ -21700,8 +21831,8 @@ function generateHealthPDF(r, hStateSnap){
       ['Members Covered', String(members.length)]
     ]},
     { bar:'Member-wise Premium', rows:(r.memberResults||[]).map(function(m,i){
-        const isEldest = m.isEldest && basis==='floater';
-        const role = isEldest ? 'Eldest (100%)' : (r.isFloater ? (m.pct===0.55 ? 'Member (55%)' : 'Member (75%)') : 'Individual');
+        const isEldest = m.isEldest && basis!=='individual';
+        const role = (m.grp ? 'Floater ' + m.grp + ', ' : '') + (isEldest ? 'Eldest (100%)' : (r.isFloater ? (m.pct===0.55 ? 'Member (55%)' : 'Member (75%)') : 'Individual'));
         const pedTag = (basis==='individual' && m.pedLoad>0) ? ' | PED ' + hPedShort(plan, m.ped) : '';
         return { label:'Member '+(i+1)+' | Age '+m.age+' yr | ' + (basis==='individual' ? 'SI '+siRs(m.si || si) : role) + pedTag + (m.entryAgeWaived ? ' *' : ''),
                  value:R(m.totalMember + (basis==='individual' ? (m.pedLoad||0) : 0)) };
@@ -21718,9 +21849,11 @@ function generateHealthPDF(r, hStateSnap){
   if(r.famDisc>0)    disc.push({ label:'Less: Family Discount (5%)', value:'- ' + R(r.famDisc) });
   if(r.onlineDisc>0) disc.push({ label:'Less: Online Discount (10%, max Rs.5,000)', value:'- ' + R(r.onlineDisc) });
   if(r.tpaDisc>0)    disc.push({ label:'Less: TPA Opt-Out Discount (5.5%)', value:'- ' + R(r.tpaDisc) });
+  if(r.copayDisc>0)  disc.push({ label:'Less: ' + r.copayLabel, value:'- ' + R(r.copayDisc) });
   if(r.ncbDisc>0)    disc.push({ label:'Less: NCB Premium Discount (2%)', value:'- ' + R(r.ncbDisc) });
   if(r.migDisc>0)    disc.push({ label:'Less: ' + (r.migLabel || 'Migration Discount'), value:'- ' + R(r.migDisc) });
   if(r.pedLoad>0)    disc.push({ label:'Add: ' + (r.pedLabel || 'PED Waiting Period Buyback'), value:R(r.pedLoad) });
+  if(r.rrLoad>0)     disc.push({ label:'Add: ' + r.rrLabel, value:R(r.rrLoad) });
   disc.push({ label:'Health Premium (after discounts)', value:R(r.healthPremium), total:true });
   right.push({ sub:'Section II \u2013 Discounts & Loadings', rows:disc });
 
@@ -21750,6 +21883,7 @@ function generateHealthPDF(r, hStateSnap){
       (r.pedLoad > 0
         ? 'PED waiting-period buyback is priced above as a loading on the basic premium. It is available on FRESH PROPOSALS ONLY and does not shorten the specified-disease waiting periods.'
         : 'Cumulative bonus accrual is not auto-priced here \u2014 please confirm with the underwriter before issuance.'),
+      ...(r.copayNote ? [r.copayNote] : []), ...(r.rrLoad > 0 ? ['Room rent upgradation is chosen: the room rent limit is ' + (/100% increment/.test(r.rrLabel) ? '200%' : '150%') + ' of the limit shown in the benefit schedule, and the related charges follow it.'] : []),
       'No GST is payable \u2014 individual health insurance is exempt from GST w.e.f. 22.09.2025. The amount shown is the full premium payable.',
       'Insurance is the subject matter of the solicitation. This is a system generated quote and does not require signature; premium and risk period may change at the time of issuance of the policy.'
     ],
@@ -21768,7 +21902,7 @@ function generateHealthPDF(r, hStateSnap){
 
   /* Append the colour benefit schedule so every OSSS quote goes out with the
      full plan comparison behind it, in the same format as the printed sheet. */
-  try{ OICI18N.pages(__out.doc, function(d){ drawOSSSBenefitPages(d, plan, si, (hStateSnap.basis !== 'individual')); }); }
+  try{ OICI18N.pages(__out.doc, function(d){ drawOSSSBenefitPages(d, plan, si, (hStateSnap.basis !== 'individual')); if(ff && si2 !== si) drawOSSSBenefitPages(d, plan, si2, true); }); }
   catch(e){ console.error('OSSS benefit pages skipped:', e); }
   try{ drawHealthExcludedItems(__out.doc, 'Oriental Sampoorna Swasthya Suraksha'); }catch(e){ console.error('excluded-items page skipped:', e); }
   return __out;
@@ -30688,6 +30822,28 @@ window.FIRE_VERIFIED = [
   { label:'v233 OSSS PA cover limit in Rs. lakh: adult 10/20/50, below 18 years 5/10/20, and a child not above the adult', expect:'10/20/50 5/10/20 5',
     check:()=>{ const f = (p, a, amt) => hPaLakhs(p, a, amt, a.length - 1), P = ['Premium','Elite','Royal'];
       return P.map(p => f(p, [{ age:40 }], { 0:50 })).join('/') + ' ' + P.map(p => f(p, [{ age:40 },{ age:17 }], { 0:50, 1:50 })).join('/') + ' ' + f('Royal', [{ age:40 },{ age:10 }], { 0:5, 1:20 }); } },
+  { label:'v234 OSSS voluntary co-payment per claim: Rs. 1 / 3 / 6 / 10 / 20 / 50 L options 1 and 2, none above Rs. 50 L; room rent upgradation 50% and 100% on Rs. 5 L and Rs. 10 L, none on Rs. 1 L, Rs. 12 L or Royal', expect:'7500-15000/10000-20000/15000-30000/20000-30000/20000-40000/25000-50000/0-0 20/35/15/30/0/0/0',
+    check:()=>[100000,300000,600000,1000000,2000000,5000000,7500000].map(s => hCopayAmt(s,'opt1') + '-' + hCopayAmt(s,'opt2')).join('/') + ' ' +
+      [['Premium',500000,'r50'],['Elite',500000,'r100'],['Elite',1000000,'r50'],['Premium',1000000,'r100'],['Premium',100000,'r50'],['Elite',1200000,'r50'],['Royal',1000000,'r100']].map(a => Math.round(hRoomPct(a[0],a[1],a[2]) * 100)).join('/') },
+  { label:'v234 OSSS 5% family discount is automatic: Individual of two gets it, Individual of one and a Floater do not; co-payment Option 2 is 15% of what is left, room rent 50% on Rs. 5 L is 20% of basic', expect:'true/0/0/true/true',
+    check:()=>{ const keep = JSON.parse(JSON.stringify(hState)); try{
+        const base = { plan:'Premium', zone:'II', freq:'annual', si:500000, basis:'individual', pedBuyback:'none', copay:'none', roomRent:'none', migration:'none', discounts:{family:false,online:false,tpa:false,ncb:false}, addons:{pa:false,paAmounts:{}}, members:[{age:35},{age:40}] };
+        const f = x => { Object.assign(hState, JSON.parse(JSON.stringify(base)), x || {}); return hCalculate(); };
+        const a = f(), b = f({ members:[{age:35}] }), c = f({ basis:'floater' }), d = f({ copay:'opt2', roomRent:'r50' }), left = d.totalBase - d.famDisc;
+        const rr = d.memberResults.reduce((s, m) => s + Math.round(m.totalMember * 0.2), 0);
+        return [a.famDisc > 0 && a.famDisc === Math.round(a.totalBase * 0.05), b.famDisc, c.famDisc, d.copayDisc === Math.round(left * 0.15), d.rrLoad === rr && d.grandTotal === left - d.copayDisc + rr].join('/');
+      } finally { Object.assign(hState, keep); } } },
+  { label:'v234 OSSS from Happy Family Floater Rs. 1 L: 25% / 20% only to Premium Rs. 2 L, else 10% in year 1 and nothing in year 2 (Premium 2 L, Premium 5 L, Elite 5 L, Individual 2 L + 3 L)', expect:'25/20 10/0 10/0 10/0',
+    check:()=>[['Premium',200000,'floater',null],['Premium',500000,'floater',null],['Elite',500000,'floater',null],['Premium',200000,'individual',300000]].map(c => ['1','2'].map(y =>
+      Math.round(hHff1Pct({ plan:c[0], si:c[1], basis:c[2], migYear:y, members:[{age:40},{age:35,si:c[3]}] }) * 100)).join('/')).join(' ') },
+  { label:'v234 OSSS Floater + Floater: each floater at its own Sum Insured with its own eldest at 100% and the rest at 55% / 75%; refused with fewer than two persons in a floater', expect:'100-55-100-75/true/true/false',
+    check:()=>{ const keep = JSON.parse(JSON.stringify(hState)); try{
+        Object.assign(hState, { plan:'Elite', zone:'I', freq:'annual', si:500000, si2:1000000, basis:'floater_floater', pedBuyback:'none', copay:'none', roomRent:'none', migration:'none', discounts:{family:false,online:false,tpa:false,ncb:false}, addons:{pa:false,paAmounts:{}},
+          members:[{age:40,grp:1},{age:38,grp:1},{age:70,grp:2,entryAge:60},{age:67,grp:2,entryAge:60}] });
+        const r = hCalculate(), g = (s, a) => OSSS.getRate('Elite','I','annual',s,a), sum = g(500000,40) + Math.round(g(500000,38)*0.55) + g(1000000,70) + Math.round(g(1000000,67)*0.75);
+        const ok = !hRuleProblem(hState); hState.members[1].grp = 2; const refused = !hRuleProblem(hState);
+        return [r.memberResults.map(m => Math.round(m.pct * 100)).join('-'), r.totalBase === sum && r.grandTotal === sum, ok, refused].join('/');
+      } finally { Object.assign(hState, keep); } } },
   { label:'OSSS individual basis: members carry their own SI and PED buyback (Premium plan, Zone II, ages 35 @ 5L none / 40 @ 10L 2>1 yr)', expect:'true',
     check:()=>{ const keep = JSON.parse(JSON.stringify(hState)); try{
         hState.plan='Premium'; hState.zone='II'; hState.freq='annual'; hState.si=500000; hState.basis='individual'; hState.pedBuyback='none';
@@ -31221,7 +31377,7 @@ window.OICI18N = (function(){
 })();
 </script>
 
-<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v233 · Sampoorna Sum Insured by basis, persons and PA limits</div>
+<div id="buildStamp" style="display:none;position:fixed;bottom:4px;right:8px;z-index:9999;font-size:10px;color:#94a3b8;font-family:monospace;cursor:pointer;opacity:.85" onclick="document.getElementById('selfTestPanel').style.display='block';runSelfTest();" title="Click to run the built-in regression suite">build v234 · Sampoorna Floater + Floater, co-payment, room rent, automatic family discount</div>
 <script>/* the build stamp stays hidden for users; Ctrl+Alt+T reveals it (click it to run the self-test) */document.addEventListener('keydown',function(e){ if(e.ctrlKey && e.altKey && String(e.key).toLowerCase()==='t'){ var b=document.getElementById('buildStamp'); if(b) b.style.display = (b.style.display==='none') ? '' : 'none'; } });</script>
 <script>console.log('OIC Calculator build v59 (Motor PDF: policy details block, trailer IDV, CNG labels, all liability extras listed), 02-Sep-2026');</script>
 </body>
